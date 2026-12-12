@@ -152,19 +152,37 @@ button {
 .station strong {
   color: var(--tier);
 }
-/* Map price tags: solid colour, white outline and shadow so they stand out from the tiles. */
-.pin b {
+/* Map price tags: the station's brand on top, the price on its price colour below. */
+.pin > div {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  background: var(--tier);
-  color: #fff;
-  border: 2px solid #fff;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid var(--tier);
   border-radius: 8px;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
-  font-size: 15px;
+}
+.pin .logo {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  padding: 2px 1px;
+}
+.pin .logo.letter {
+  width: 22px;
+  margin: 2px auto;
+  padding: 0;
+  border-radius: 6px;
+}
+.pin b {
+  background: var(--tier);
+  color: #fff;
+  text-align: center;
+  font-size: 14px;
+  line-height: 19px;
   white-space: nowrap;
 }
 .pin::after {
@@ -178,7 +196,28 @@ button {
   border-top-color: var(--tier);
 }
 .pin.best b {
-  font-size: 18px;
+  font-size: 17px;
+  line-height: 23px;
+}
+.station .name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.station .logo {
+  height: 22px;
+  max-width: 72px;
+  object-fit: contain;
+}
+.logo.letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  border-radius: 6px;
 }
 .keys {
   display: flex;
