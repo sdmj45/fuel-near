@@ -34,7 +34,12 @@ const download = async () => {
         headers: UA,
         body: new URLSearchParams({ data: query }),
       });
-      return await res.text();
+      const text = await res.text();
+      // A busy mirror can answer 200 with an empty result.
+      const lines = text.split('\n').length;
+      if (lines < 5000)
+        throw new Error(`only ${lines} lines from ${hosts[attempt % hosts.length]}`);
+      return text;
     } catch (e) {
       if (attempt >= 7) throw e;
       console.log(`${e.message}, retrying`);
