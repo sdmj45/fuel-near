@@ -16,9 +16,11 @@ const row = (id: number, price: unknown, maj: string, extra = {}) => ({
 
 describe('stations', () => {
   it('queries longitude first, only stations with that fuel', () => {
-    const where = new URL(queryUrl('gazole', 48.8566, 2.3522, 5)).searchParams.get('where');
+    const where = new URL(
+      queryUrl('gazole', { south: 48.8, west: 2.2, north: 48.9, east: 2.5 }),
+    ).searchParams.get('where');
     expect(where).toBe(
-      "within_distance(geom, geom'POINT(2.35220 48.85660)', 5km) and gazole_prix is not null",
+      'in_bbox(geom, 48.80000, 2.20000, 48.90000, 2.50000) and gazole_prix is not null',
     );
   });
 
