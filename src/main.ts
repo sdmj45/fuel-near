@@ -57,6 +57,7 @@ interface Trip {
   line: LonLat[];
   km: number;
   minutes: number;
+  label: string;
   /** Empty when the trip starts where the driver is. */
   from: string;
   to: string;
@@ -66,8 +67,10 @@ let app: NavApp =
   (Object.keys(NAV_APPS) as NavApp[]).find((a) => a === pref('fuel.nav')) ?? 'google';
 let me = centre;
 let trip: Trip | undefined;
-/** In route mode only the cheapest get a price tag; the others are dots. */
-const ROUTE_TAGS = 15;
+/** Stations along a route: in driving order, or cheapest first. */
+let sort: 'road' | 'price' = 'road';
+/** In route mode only the cheapest get a price tag, so the route stays visible; the rest are dots. */
+const routeTags = () => (map.getSize().x < 600 ? 3 : 8);
 const LIST_MAX = 100;
 
 // A very quick swipe must not fling the map out of the country.
@@ -123,12 +126,32 @@ navSelect.addEventListener('change', () => {
   if (shown.length) render(shown);
 });
 
-/** "Drive to the destination", shown once a route is planned. */
+/** "Drive to the destination" on the route card. */
 function destinationLink() {
-  const a = $<HTMLAnchorElement>('#go');
-  a.hidden = mode !== 'route' || !trip;
-  if (trip) a.href = navUrl(app, trip.to, trip.from);
+  if (trip) $<HTMLAnchorElement>('#go').href = navUrl(app, trip.to, trip.from);
 }
+
+/** What a route adds to the page: the card with navigation, and the sort choice. */
+function routeControls() {
+  const on = mode === 'route' && !!trip;
+  document.body.classList.toggle('in-route', on);
+  $('#card').hidden = !on;
+  $('#sort').hidden = !on;
+  $('#reset').hidden = mode === 'area';
+  if (!on) return;
+  $('#summary').replaceChildren(
+    el('b', {}, `→ ${trip!.label}`),
+    el('span', {}, `${trip!.km.toFixed(0)} km · ${duration(trip!.minutes)}`),
+  );
+  destinationLink();
+}
+
+for (const b of $('#sort').querySelectorAll('button'))
+  b.addEventListener('click', () => {
+    sort = b.dataset.sort as typeof sort;
+    for (const x of $('#sort').children) x.setAttribute('aria-pressed', String(x === b));
+    render(shown);
+  });
 
 const day = new Intl.DateTimeFormat(lang, {
   day: 'numeric',
@@ -192,7 +215,7 @@ function details(s: Station, best: boolean, tier: string, full = false) {
     el('b', { className: 'name' }, badge(s), stationName(s)),
     el('strong', {}, price(s.price)),
     el('span', { className: 'fuel' }, fuelName(fuel)),
-    ...(best ? [el('em', {}, t.cheapest)] : []),
+    ...(best ? [el('em', {}, mode === 'route' ? t.cheapestWay : t.cheapest)] : []),
     el('span', { className: 'addr' }, `${s.address}, ${s.city}`),
     el('small', {}, meta.join(' · ')),
   );
@@ -226,41 +249,38 @@ function details(s: Station, best: boolean, tier: string, full = false) {
 function render(stations: Station[]) {
   layer.clearLayers();
   $('#list').replaceChildren();
-  let openBest: (() => void) | undefined;
   if (mode === 'near')
     L.circle([me.lat, me.lon], { radius: radius * 1000, weight: 1, fillOpacity: 0.04 }).addTo(
       layer,
     );
-  if (mode === 'route' && trip)
+  const end = mode === 'route' && trip ? trip.line[trip.line.length - 1] : undefined;
+  if (mode === 'route' && trip) {
     L.polyline(
       trip.line.map(([lon, lat]) => [lat, lon] as [number, number]),
-      { color: '#2563eb', weight: 5, opacity: 0.7, interactive: false },
+      { color: '#2563eb', weight: 6, opacity: 0.8, interactive: false },
     ).addTo(layer);
+    L.marker([end![1], end![0]], {
+      icon: L.divIcon({ className: 'dest', html: el('span', {}, t.dest), iconSize: [0, 0] }),
+      zIndexOffset: 2000,
+      interactive: false,
+    }).addTo(layer);
+  }
   const start = mode === 'route' ? trip?.line[0] : undefined;
   L.circleMarker(
     start ? [start[1], start[0]] : mode === 'near' ? [me.lat, me.lon] : [centre.lat, centre.lon],
-    {
-      radius: 7,
-      color: '#fff',
-      fillColor: '#2563eb',
-      fillOpacity: 1,
-    },
+    { radius: 7, color: '#fff', fillColor: '#2563eb', fillOpacity: 1 },
   ).addTo(layer);
   const best = cheapestId(stations, Date.now());
   const base = (stations.find((s) => s.id === best) ?? stations[0])?.price ?? 0;
-  // A recommendation comes first: the cheapest price that is recent enough to trust.
-  const sorted =
-    mode === 'area'
-      ? stations
-      : [...stations].sort((a, b) => Number(b.id === best) - Number(a.id === best));
-  // Cheapest last, so its marker ends up on top.
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const s = sorted[i]!;
+  const opens = new Map<string, () => void>();
+  // `stations` is in price order. Cheapest last, so its marker ends up on top.
+  for (let i = stations.length - 1; i >= 0; i--) {
+    const s = stations[i]!;
     const isBest = s.id === best;
     const stale = Date.now() - s.updated > STALE_MS;
     const tier = tierOf(s.price, base);
     const size: [number, number] = isBest ? [90, 60] : [76, 50];
-    const dot = mode === 'route' && i >= ROUTE_TAGS;
+    const dot = mode === 'route' && i >= routeTags() && !isBest;
     const marker = dot
       ? L.circleMarker([s.lat, s.lon], {
           radius: 6,
@@ -286,25 +306,34 @@ function render(stations: Station[]) {
         }).addTo(layer);
     const open = () => {
       popup.options.offset = [0, dot ? -4 : -size[1] - 4];
+      popup.options.maxHeight = Math.max(160, Math.min(340, map.getSize().y - 100));
       popup
         .setLatLng([s.lat, s.lon])
         .setContent(details(s, isBest, tier, true))
         .openOn(map);
     };
     marker.on('click', open);
-    if (isBest) openBest = open;
-    if (i >= LIST_MAX) continue;
-    const row = details(s, isBest, tier);
+    opens.set(s.id, open);
+  }
+
+  // The list: the recommended station first, then in the chosen order.
+  let rows = [...stations];
+  if (mode === 'route' && sort === 'road') rows.sort((a, b) => a.along! - b.along!);
+  if (mode !== 'area') rows.sort((a, b) => Number(b.id === best) - Number(a.id === best));
+  if (mode !== 'route') rows = rows.slice(0, LIST_MAX);
+  for (const s of rows) {
+    const stale = Date.now() - s.updated > STALE_MS;
+    const row = details(s, s.id === best, tierOf(s.price, base));
     row.tabIndex = 0;
     row.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a')) return;
       map.setView([s.lat, s.lon], 15);
-      open();
+      opens.get(s.id)?.();
       $('#map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
-    $('#list').prepend(el('li', {}, row));
+    $('#list').append(el('li', { className: stale ? 'old' : '' }, row));
   }
-  return openBest;
+  return best ? opens.get(best) : undefined;
 }
 
 let request = 0;
@@ -319,15 +348,14 @@ const duration = (min: number) =>
 async function load(pick = false) {
   const mine = ++request;
   const status = $('#status');
-  $('#reset').hidden = mode === 'area';
-  destinationLink();
+  routeControls();
   if (mode === 'area' && map.getZoom() < MIN_ZOOM) {
     shown = [];
     render([]);
     status.textContent = t.zoomIn;
     return;
   }
-  status.textContent = t.loading;
+  status.textContent = mode === 'route' ? t.searching : t.loading;
   let area: string;
   let from = me;
   if (mode === 'near') area = around(me.lat, me.lon, radius);
@@ -360,11 +388,9 @@ async function load(pick = false) {
     }
     shown = stations;
     const openBest = render(stations);
-    const count = stations.length ? `${stations.length} ${t.count}` : t.none;
-    status.textContent =
-      mode === 'route' && trip
-        ? `${t.trajet} ${trip.km.toFixed(0)} km · ${duration(trip.minutes)} · ${stations.length} ${t.onWay}`
-        : count;
+    status.textContent = !stations.length
+      ? t.none
+      : `${stations.length} ${mode === 'route' ? t.onWay : t.count}`;
     if (pick && mode === 'near') openBest?.();
   } catch {
     if (mine !== request) return;
@@ -395,41 +421,73 @@ const position = () =>
     );
   });
 
-// A lookup must never leave the page on "loading": no HTTP cache (seen hanging), and a time limit.
-const lookup = (url: string) =>
-  fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-
-async function geocode(q: string): Promise<LonLat | undefined> {
-  const res = await lookup(
-    `https://data.geopf.fr/geocodage/search?limit=1&q=${encodeURIComponent(q)}`,
-  );
-  const found = (await res.json()) as { features?: { geometry: { coordinates: LonLat } }[] };
-  return found.features?.[0]?.geometry.coordinates;
+// IGN lookups sometimes hang in the browser, and keep hanging for the same URL while a new one
+// answers at once: so every try has its own URL, a short time limit, and there is a second try.
+async function lookup(url: string, tries = 3): Promise<Response> {
+  try {
+    return await fetch(`${url}&_=${Date.now()}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch (error) {
+    if (tries <= 1) throw error;
+    return lookup(url, tries - 1);
+  }
 }
 
-async function plan(fromText: string, toText: string) {
+interface Place {
+  at: LonLat;
+  label: string;
+}
+
+/** Address and place suggestions (IGN Géoplateforme): knows streets, towns, stations, parks. */
+async function suggest(q: string): Promise<Place[]> {
+  const res = await lookup(
+    `https://data.geopf.fr/geocodage/completion/?maximumResponses=5&text=${encodeURIComponent(q)}`,
+  );
+  const found = (await res.json()) as { results?: { x: number; y: number; fulltext: string }[] };
+  return (found.results ?? []).map((r) => ({ at: [r.x, r.y], label: r.fulltext }));
+}
+
+/** What was chosen from the list for each input, else the best match for what was typed. */
+const picked = new Map<HTMLInputElement, Place>();
+async function find(input: HTMLInputElement): Promise<Place | undefined> {
+  const q = input.value.trim();
+  const chosen = picked.get(input);
+  if (chosen?.label === q) return chosen;
+  return (await suggest(q))[0];
+}
+
+async function plan() {
   const mine = ++planId;
   planning = true;
   window.clearTimeout(timer);
   request++; // a map load still in flight must not overwrite the planning status
+  hideSuggestions();
   const status = $('#status');
   const fail = (message: string) => {
     if (mine !== planId) return;
     planning = false;
     status.textContent = message;
+    status.scrollIntoView({ block: 'nearest' });
   };
-  status.textContent = t.loading;
-  let from: LonLat | undefined;
+  status.textContent = t.routing;
+  const fromInput = $<HTMLInputElement>('#from');
+  const typed = fromInput.value.trim();
   try {
-    if (fromText) from = await geocode(fromText);
+    let from: LonLat | undefined;
+    if (typed) from = (await find(fromInput))?.at;
     else {
       const p = await position().catch(() => undefined);
-      if (!p) return fail(t.noGeo);
+      if (!p) {
+        if (mine === planId) fromInput.focus();
+        return fail(t.needFrom);
+      }
       from = [p.lon, p.lat];
     }
-    const to = await geocode(toText);
+    const to = await find($<HTMLInputElement>('#to'));
     if (!from || !to) return fail(t.notFound);
-    const res = await lookup(routeUrl(from, to));
+    const res = await lookup(routeUrl(from, to.at));
     if (!res.ok) return fail(t.noRoute);
     const r = (await res.json()) as {
       geometry: { coordinates: LonLat[] };
@@ -443,18 +501,67 @@ async function plan(fromText: string, toText: string) {
       line,
       km: r.distance / 1000,
       minutes: r.duration / 60,
-      from: fromText ? `${from[1]},${from[0]}` : '',
-      to: `${to[1]},${to[0]}`,
+      label: to.label,
+      from: typed ? `${from[1]},${from[0]}` : '',
+      to: `${to.at[1]},${to.at[0]}`,
     };
     mode = 'route';
     map.closePopup();
-    map.fitBounds(L.latLngBounds(line.map(([lon, lat]) => [lat, lon] as [number, number])), {
-      padding: [50, 70],
-    });
+    // First the route itself; the stations follow.
+    shown = [];
+    routeControls();
+    render(shown);
+    ($('.panel') as HTMLElement).scrollTop = 0;
+    fitRoute();
     void load();
   } catch {
     fail(t.noRoute);
   }
+}
+
+function fitRoute() {
+  if (!trip) return;
+  map.closePopup();
+  map.fitBounds(L.latLngBounds(trip.line.map(([lon, lat]) => [lat, lon] as [number, number])), {
+    padding: [40, 40],
+  });
+}
+
+function hideSuggestions() {
+  window.clearTimeout(typing);
+  $('#suggest').hidden = true;
+}
+
+let typing: number | undefined;
+for (const input of [$<HTMLInputElement>('#to'), $<HTMLInputElement>('#from')]) {
+  input.addEventListener('input', () => {
+    hideSuggestions();
+    const q = input.value.trim();
+    if (q.length < 3) return;
+    typing = window.setTimeout(async () => {
+      const places = await suggest(q).catch(() => []);
+      if (input.value.trim() !== q || !places.length) return;
+      const list = $('#suggest');
+      list.replaceChildren(
+        ...places.map((place) => {
+          const b = el('button', { type: 'button' }, place.label);
+          b.addEventListener('click', () => {
+            input.value = place.label;
+            picked.set(input, place);
+            hideSuggestions();
+            // Choosing where to go is enough to see the route.
+            if (input.id === 'to') void plan();
+          });
+          return el('li', {}, b);
+        }),
+      );
+      input.after(list);
+      list.hidden = false;
+    }, 250);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideSuggestions();
+  });
 }
 
 function moveTo(lat: number, lon: number) {
@@ -480,7 +587,7 @@ $('#search').addEventListener('submit', async (e) => {
   const q = $<HTMLInputElement>('#q').value.trim();
   if (q.length < 3) return;
   try {
-    const c = await geocode(q);
+    const c = (await suggest(q))[0]?.at;
     if (!c) return void ($('#status').textContent = t.notFound);
     moveTo(c[1], c[0]);
   } catch {
@@ -501,12 +608,14 @@ $('#locate').addEventListener('click', () => {
 
 $('#route').addEventListener('submit', (e) => {
   e.preventDefault();
-  const to = $<HTMLInputElement>('#to').value.trim();
-  if (to.length >= 3) void plan($<HTMLInputElement>('#from').value.trim(), to);
+  if ($<HTMLInputElement>('#to').value.trim().length >= 3) void plan();
 });
+
+$('#whole').addEventListener('click', fitRoute);
 
 $('#reset').addEventListener('click', () => {
   mode = 'area';
+  trip = undefined;
   map.closePopup();
   if (map.getZoom() < MIN_ZOOM) map.setZoom(MIN_ZOOM);
   void load();
