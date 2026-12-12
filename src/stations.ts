@@ -2,7 +2,15 @@
 
 export const FUELS = ['gazole', 'e10', 'sp98', 'sp95', 'e85', 'gplc'] as const;
 export type Fuel = (typeof FUELS)[number];
-export const RADII = [2, 5, 10, 20] as const;
+/** Below this zoom the view holds too many stations to show as price tags. */
+export const MIN_ZOOM = 12;
+
+export interface Box {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
 
 const DATASET =
   'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2';
@@ -25,9 +33,9 @@ export interface Station {
   km: number;
 }
 
-export function queryUrl(fuel: Fuel, lat: number, lon: number, radiusKm: number): string {
+export function queryUrl(fuel: Fuel, box: Box): string {
   const q = new URLSearchParams({
-    where: `within_distance(geom, geom'POINT(${lon.toFixed(5)} ${lat.toFixed(5)})', ${radiusKm}km) and ${fuel}_prix is not null`,
+    where: `in_bbox(geom, ${[box.south, box.west, box.north, box.east].map((n) => n.toFixed(5)).join(', ')}) and ${fuel}_prix is not null`,
     select: [
       'id,adresse,ville,cp,geom,pop,horaires_automate_24_24,services_service',
       ...FUELS.map((f) => `${f}_prix,${f}_maj,${f}_rupture_type`),

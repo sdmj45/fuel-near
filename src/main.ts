@@ -8,8 +8,8 @@ import {
   cheapestId,
   FUELS,
   parseStations,
+  MIN_ZOOM,
   queryUrl,
-  RADII,
   STALE_MS,
   tierOf,
   type Fuel,
@@ -45,14 +45,16 @@ let centre = { lat: 48.8566, lon: 2.3522 };
 if (Math.abs(num('lat')) <= 90 && Math.abs(num('lon')) <= 180)
   centre = { lat: num('lat'), lon: num('lon') };
 let fuel = (FUELS.find((f) => f === pref('fuel.type')) ?? 'gazole') as Fuel;
-let radius: number = RADII.find((r) => r === Number(pref('fuel.radius'))) ?? 5;
 
-const map = L.map('map').setView([centre.lat, centre.lon], 13);
+// A very quick swipe must not fling the map out of the country.
+const map = L.map('map', { inertiaMaxSpeed: 1500 }).setView([centre.lat, centre.lon], 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '© OpenStreetMap',
 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
+// Not bound to a marker, so it stays open while the markers are reloaded around it.
+const popup = L.popup({ minWidth: 250, maxHeight: 340 });
 
 for (const l of LOCALES) {
   const a = el(
@@ -71,19 +73,11 @@ for (const f of FUELS) {
     fuel = f;
     pref('fuel.type', f);
     for (const x of $('#fuels').children) x.setAttribute('aria-pressed', String(x === b));
+    map.closePopup();
     void load();
   });
   $('#fuels').append(b);
 }
-
-const select = $<HTMLSelectElement>('#radius');
-for (const r of RADII)
-  select.append(el('option', { value: String(r), selected: r === radius }, `${r} km`));
-select.addEventListener('change', () => {
-  radius = Number(select.value);
-  pref('fuel.radius', select.value);
-  void load();
-});
 
 const day = new Intl.DateTimeFormat(lang, {
   day: 'numeric',
@@ -189,18 +183,23 @@ function render(stations: Station[]) {
         iconSize: size,
         // The tip below the label marks the station.
         iconAnchor: [size[0] / 2, size[1] + 6],
-        popupAnchor: [0, -size[1] - 4],
       }),
       zIndexOffset: isBest ? 1000 : 0,
-    })
-      .bindPopup(() => details(s, isBest, tier, true), { minWidth: 250, maxHeight: 340 })
-      .addTo(layer);
+    }).addTo(layer);
+    const open = () => {
+      popup.options.offset = [0, -size[1] - 4];
+      popup
+        .setLatLng([s.lat, s.lon])
+        .setContent(details(s, isBest, tier, true))
+        .openOn(map);
+    };
+    marker.on('click', open);
     const row = details(s, isBest, tier);
     row.tabIndex = 0;
     row.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a')) return;
       map.setView([s.lat, s.lon], 15);
-      marker.openPopup();
+      open();
       $('#map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#list').prepend(el('li', {}, row));
@@ -209,14 +208,27 @@ function render(stations: Station[]) {
 
 let request = 0;
 let shown: Station[] = [];
+/** Loads the stations in the visible part of the map. */
 async function load() {
   const mine = ++request;
   const status = $('#status');
+  if (map.getZoom() < MIN_ZOOM) {
+    shown = [];
+    render([]);
+    status.textContent = t.zoomIn;
+    return;
+  }
   status.textContent = t.loading;
+  const b = map.getBounds();
+  // Distances are from the searched point while it is in view, else from the middle of the map.
+  const from = b.contains([centre.lat, centre.lon])
+    ? centre
+    : { lat: map.getCenter().lat, lon: map.getCenter().lng };
+  const box = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
   try {
-    const res = await fetch(queryUrl(fuel, centre.lat, centre.lon, radius));
+    const res = await fetch(queryUrl(fuel, box));
     if (!res.ok) throw new Error(String(res.status));
-    const stations = parseStations(await res.json(), fuel, centre.lat, centre.lon, Date.now());
+    const stations = parseStations(await res.json(), fuel, from.lat, from.lon, Date.now());
     if (mine !== request) return; // a newer search has started
     shown = stations;
     render(stations);
@@ -233,10 +245,17 @@ async function load() {
 
 function moveTo(lat: number, lon: number) {
   centre = { lat, lon };
-  map.setView([lat, lon], 13);
   history.replaceState(null, '', `?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
-  void load();
+  map.closePopup();
+  map.setView([lat, lon], 13); // moveend loads the stations
 }
+
+// Reload after the map has stopped moving.
+let timer: number | undefined;
+map.on('moveend', () => {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => void load(), 300);
+});
 
 $('#search').addEventListener('submit', async (e) => {
   e.preventDefault();
