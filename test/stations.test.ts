@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STRINGS, LOCALES } from '../src/i18n.ts';
-import { cheapestId, distanceKm, parseStations, queryUrl, tierOf } from '../src/stations.ts';
+import {
+  around,
+  cheapestId,
+  distanceKm,
+  inBox,
+  parseStations,
+  queryUrl,
+  tierOf,
+} from '../src/stations.ts';
 
 const now = Date.parse('2026-12-12T12:00:00Z');
 const row = (id: number, price: unknown, maj: string, extra = {}) => ({
@@ -15,12 +23,13 @@ const row = (id: number, price: unknown, maj: string, extra = {}) => ({
 });
 
 describe('stations', () => {
-  it('queries longitude first, only stations with that fuel', () => {
-    const where = new URL(
-      queryUrl('gazole', { south: 48.8, west: 2.2, north: 48.9, east: 2.5 }),
-    ).searchParams.get('where');
-    expect(where).toBe(
-      'in_bbox(geom, 48.80000, 2.20000, 48.90000, 2.50000) and gazole_prix is not null',
+  it('builds the area clauses, longitude first in a point', () => {
+    const where = (area: string) => new URL(queryUrl('gazole', area)).searchParams.get('where');
+    expect(where(inBox({ south: 48.8, west: 2.2, north: 48.9, east: 2.5 }))).toBe(
+      '(in_bbox(geom, 48.80000, 2.20000, 48.90000, 2.50000)) and gazole_prix is not null',
+    );
+    expect(where(around(48.8566, 2.3522, 5))).toBe(
+      "(within_distance(geom, geom'POINT(2.35220 48.85660)', 5km)) and gazole_prix is not null",
     );
   });
 

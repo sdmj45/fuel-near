@@ -32,14 +32,29 @@
         <form id="search">
           <input id="q" type="search" placeholder="__search__" aria-label="__search__" />
           <button type="submit">__go__</button>
-          <button type="button" id="locate">__locate__</button>
         </form>
+        <div class="near">
+          <button type="button" id="locate">__locate__</button>
+          <label
+            >__radius__
+            <select id="radius"></select
+          ></label>
+        </div>
+        <details id="trip">
+          <summary>__trip__</summary>
+          <form id="route">
+            <input id="from" type="search" placeholder="__from__" aria-label="__from__" />
+            <input id="to" type="search" placeholder="__to__" aria-label="__to__" required />
+            <button type="submit">__plan__</button>
+          </form>
+        </details>
         <div id="fuels" class="chips"></div>
         <p class="keys">
           <span class="low">__low__</span><span class="mid">__mid__</span
           ><span class="high">__high__</span><span class="stale">__stale__</span>
         </p>
         <p id="status" role="status"></p>
+        <button type="button" id="reset" hidden>__reset__</button>
         <ol id="list"></ol>
         <p class="legal">
           __source__<br />__privacy__<br /><a href="mailto:contact@couyaya.com">__contact__</a>

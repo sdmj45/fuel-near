@@ -61,6 +61,44 @@ button {
   border-color: var(--cy-navy);
   color: #fff;
 }
+#route input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+#route button,
+#locate {
+  background: var(--cy-navy);
+  border-color: var(--cy-navy);
+  color: #fff;
+}
+#route button {
+  margin-top: 0.4rem;
+}
+.near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+#trip summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+path.dot.low {
+  fill: #15803d;
+}
+path.dot.mid {
+  fill: #b45309;
+}
+path.dot.high {
+  fill: #b91c1c;
+}
+path.dot.stale {
+  fill: #6b7280;
+}
 #list {
   list-style: none;
   padding: 0;
