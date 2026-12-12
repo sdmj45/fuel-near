@@ -15,6 +15,12 @@ export interface Station {
   lon: number;
   price: number;
   updated: number;
+  /** Every fuel sold here, including the selected one. */
+  prices: { fuel: Fuel; price: number; updated: number }[];
+  /** Fuels the station says it is out of. */
+  out: Fuel[];
+  services: string[];
+  highway: boolean;
   allDay: boolean;
   km: number;
 }
@@ -22,7 +28,10 @@ export interface Station {
 export function queryUrl(fuel: Fuel, lat: number, lon: number, radiusKm: number): string {
   const q = new URLSearchParams({
     where: `within_distance(geom, geom'POINT(${lon.toFixed(5)} ${lat.toFixed(5)})', ${radiusKm}km) and ${fuel}_prix is not null`,
-    select: `id,adresse,ville,cp,geom,${fuel}_prix,${fuel}_maj,horaires_automate_24_24`,
+    select: [
+      'id,adresse,ville,cp,geom,pop,horaires_automate_24_24,services_service',
+      ...FUELS.map((f) => `${f}_prix,${f}_maj,${f}_rupture_type`),
+    ].join(','),
   });
   return `${DATASET}/exports/json?${q}`;
 }
@@ -66,6 +75,15 @@ export function parseStations(
       lon: geom.lon,
       price,
       updated,
+      prices: FUELS.map((f) => ({
+        fuel: f,
+        price: Number(r[`${f}_prix`]),
+        updated: Date.parse(String(r[`${f}_maj`] ?? '')),
+      })).filter((x) => x.price > 0.3 && x.price < 5 && now - x.updated < DROP_MS),
+      // "definitive" means the station never sells it: not worth showing as out of stock.
+      out: FUELS.filter((f) => r[`${f}_rupture_type`] === 'temporaire'),
+      services: Array.isArray(r.services_service) ? r.services_service.map(String) : [],
+      highway: r.pop === 'A',
       allDay: r.horaires_automate_24_24 === 'Oui',
       km: distanceKm(lat, lon, geom.lat, geom.lon),
     });

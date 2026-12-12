@@ -60,6 +60,28 @@ describe('stations', () => {
     ]);
   });
 
+  it('lists every fuel sold, and only temporary shortages', () => {
+    const [s] = parseStations(
+      [
+        row(1, 1.9, '2026-12-12T08:00:00Z', {
+          sp98_prix: '2.05',
+          sp98_maj: '2026-12-12T07:00:00Z',
+          e10_rupture_type: 'temporaire',
+          gplc_rupture_type: 'definitive',
+          services_service: ['Wifi'],
+          pop: 'A',
+        }),
+      ],
+      'gazole',
+      48.86,
+      2.35,
+      now,
+    );
+    expect(s?.prices.map((p) => p.fuel)).toEqual(['gazole', 'sp98']);
+    expect(s?.out).toEqual(['e10']);
+    expect([s?.services, s?.highway]).toEqual([['Wifi'], true]);
+  });
+
   it('measures distance', () => {
     expect(distanceKm(48.8566, 2.3522, 45.764, 4.8357)).toBeCloseTo(392, -1);
   });

@@ -3,6 +3,16 @@ import type { Fuel } from './stations.ts';
 export const LOCALES = ['fr', 'en', 'zh-Hans'] as const;
 export type Locale = (typeof LOCALES)[number];
 
+/** Chinese drivers think in octane numbers, so say what each French label is. */
+export const ZH_FUELS: Record<Fuel, string> = {
+  gazole: '柴油',
+  e10: '95号(E10)',
+  sp98: '98号',
+  sp95: '95号',
+  e85: '乙醇汽油',
+  gplc: '液化气',
+};
+
 export const FUEL_NAMES: Record<Fuel, string> = {
   gazole: 'Gazole',
   e10: 'SP95-E10',
@@ -10,6 +20,37 @@ export const FUEL_NAMES: Record<Fuel, string> = {
   sp95: 'SP95',
   e85: 'E85',
   gplc: 'GPLc',
+};
+
+/** Official (French) service names, translated as [en, zh]. */
+export const SERVICES: Record<string, [string, string]> = {
+  'Vente de gaz domestique (Butane, Propane)': ['Bottled gas', '瓶装煤气'],
+  'Automate CB 24/24': ['24/7 card payment', '24 小时刷卡加油'],
+  'Station de gonflage': ['Tyre inflation', '轮胎充气'],
+  'Boutique alimentaire': ['Food shop', '食品便利店'],
+  'Piste poids lourds': ['Truck lane', '货车通道'],
+  'DAB (Distributeur automatique de billets)': ['Cash machine', '取款机'],
+  'Boutique non alimentaire': ['Shop', '非食品商店'],
+  'Carburant additivé': ['Premium fuel', '含添加剂燃油'],
+  'Lavage automatique': ['Automatic car wash', '自动洗车'],
+  'Toilettes publiques': ['Toilets', '洗手间'],
+  'Lavage manuel': ['Manual car wash', '手动洗车'],
+  'Relais colis': ['Parcel pick-up', '包裹代收'],
+  'Restauration à emporter': ['Takeaway food', '外带餐食'],
+  Laverie: ['Laundry', '自助洗衣'],
+  'Vente d’additifs carburants': ['Fuel additives', '燃油添加剂'],
+  'Location de véhicule': ['Vehicle rental', '租车'],
+  Wifi: ['Wi-Fi', 'Wi-Fi'],
+  'Services réparation / entretien': ['Repair and servicing', '维修保养'],
+  'Restauration sur place': ['Restaurant', '堂食餐饮'],
+  'Bornes électriques': ['EV charging', '电动车充电'],
+  'Vente de fioul domestique': ['Heating oil', '取暖油'],
+  'Vente de pétrole lampant': ['Kerosene', '煤油'],
+  'Espace bébé': ['Baby area', '母婴室'],
+  Bar: ['Bar', '吧台'],
+  Douches: ['Showers', '淋浴'],
+  'Aire de camping-cars': ['Motorhome area', '房车营地'],
+  GNV: ['CNG', '天然气加气'],
 };
 
 const fr = {
@@ -28,6 +69,9 @@ const fr = {
   notFound: 'Adresse introuvable.',
   noGeo: 'Position non disponible.',
   cheapest: 'Le moins cher',
+  station: 'Station',
+  highway: 'Autoroute',
+  outOfStock: 'rupture',
   low: 'Jusqu’à +5 c',
   mid: 'Jusqu’à +12 c',
   high: 'Plus de +12 c',
@@ -36,7 +80,8 @@ const fr = {
   allDay: '24 h/24',
   route: 'Itinéraire',
   count: 'stations',
-  source: 'Données : Ministère de l’Économie (Licence Ouverte). Carte : © OpenStreetMap.',
+  source:
+    'Données : Ministère de l’Économie (Licence Ouverte). Carte et noms des stations : © OpenStreetMap.',
   privacy:
     'Votre position sert seulement à la recherche : elle est envoyée aux services de données, d’adresses et de carte, pas à Couyaya.',
   contact: 'Contact',
@@ -61,6 +106,9 @@ export const STRINGS: Record<Locale, Strings> = {
     notFound: 'Address not found.',
     noGeo: 'Location unavailable.',
     cheapest: 'Cheapest',
+    station: 'Station',
+    highway: 'Motorway',
+    outOfStock: 'out of stock',
     low: 'Up to +5 c',
     mid: 'Up to +12 c',
     high: 'Over +12 c',
@@ -69,7 +117,8 @@ export const STRINGS: Record<Locale, Strings> = {
     allDay: '24/7',
     route: 'Directions',
     count: 'stations',
-    source: 'Data: French Ministry of the Economy (Licence Ouverte). Map: © OpenStreetMap.',
+    source:
+      'Data: French Ministry of the Economy (Licence Ouverte). Map and station names: © OpenStreetMap.',
     privacy:
       'Your location is only used to search: it is sent to the data, address and map services, not to Couyaya.',
     contact: 'Contact',
@@ -90,6 +139,9 @@ export const STRINGS: Record<Locale, Strings> = {
     notFound: '找不到这个地址。',
     noGeo: '无法获取位置。',
     cheapest: '最便宜',
+    station: '加油站',
+    highway: '高速公路',
+    outOfStock: '缺货',
     low: '最低价 +5 分内',
     mid: '+12 分内',
     high: '贵 12 分以上',
@@ -98,7 +150,7 @@ export const STRINGS: Record<Locale, Strings> = {
     allDay: '24 小时',
     route: '导航',
     count: '个加油站',
-    source: '数据：法国经济部（Licence Ouverte）。地图：© OpenStreetMap。',
+    source: '数据：法国经济部（Licence Ouverte）。地图和站名：© OpenStreetMap。',
     privacy: '位置只用于查询：会发送给数据、地址和地图服务，不会发给 Couyaya。',
     contact: '联系我们',
   },
