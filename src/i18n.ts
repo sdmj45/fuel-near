@@ -99,7 +99,7 @@ const fr = {
   source:
     'Données : Ministère de l’Économie (Licence Ouverte). Carte et noms des stations : © OpenStreetMap. Les logos sont des marques de leurs propriétaires ; Couyaya n’est lié à aucun d’eux.',
   privacy:
-    'Votre position sert seulement à la recherche : elle est envoyée aux services de données, d’adresses et de carte, pas à Couyaya.',
+    'Votre position sert seulement à la recherche : elle est envoyée aux services de données, d’adresses et de carte, pas à Couyaya. Les visites sont comptées de façon anonyme, sans cookie (Umami), sans votre position.',
   contact: 'Contact',
 };
 type Strings = typeof fr;
@@ -152,7 +152,7 @@ export const STRINGS: Record<Locale, Strings> = {
     source:
       'Data: French Ministry of the Economy (Licence Ouverte). Map and station names: © OpenStreetMap. Logos are trademarks of their owners; Couyaya is not affiliated with them.',
     privacy:
-      'Your location is only used to search: it is sent to the data, address and map services, not to Couyaya.',
+      'Your location is only used to search: it is sent to the data, address and map services, not to Couyaya. Visits are counted anonymously, without cookies (Umami), and without your location.',
     contact: 'Contact',
   },
   'zh-Hans': {
@@ -200,7 +200,8 @@ export const STRINGS: Record<Locale, Strings> = {
     count: '个加油站',
     source:
       '数据：法国经济部（Licence Ouverte）。地图和站名：© OpenStreetMap。品牌标志为各公司的商标，Couyaya 与它们无关联。',
-    privacy: '位置只用于查询：会发送给数据、地址和地图服务，不会发给 Couyaya。',
+    privacy:
+      '位置只用于查询：会发送给数据、地址和地图服务，不会发给 Couyaya。访问量用 Umami 匿名统计，不使用 Cookie，也不包含你的位置。',
     contact: '联系我们',
   },
 };

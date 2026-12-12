@@ -19,7 +19,7 @@ const render = (html: string, lang: Locale) =>
     .replace('<!--robots-->', indexable ? '' : '<meta name="robots" content="noindex" />');
 
 const HEADERS = `${BASE}*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://data.economie.gouv.fr https://data.geopf.fr; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://data.economie.gouv.fr https://data.geopf.fr https://gateway.umami.is; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(self), camera=(), microphone=()
