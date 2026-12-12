@@ -50,6 +50,9 @@ button {
 button {
   cursor: pointer;
 }
+.chips[hidden] {
+  display: none;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -67,13 +70,13 @@ button {
   width: 100%;
   margin-top: 0.4rem;
 }
-#route button,
+#route > button,
 #locate {
   background: var(--cy-navy);
   border-color: var(--cy-navy);
   color: #fff;
 }
-#route button {
+#route > button {
   margin-top: 0.4rem;
 }
 .near {
@@ -101,10 +104,6 @@ label.nav {
 }
 #go[hidden] {
   display: none;
-}
-#trip summary {
-  cursor: pointer;
-  font-weight: 700;
 }
 path.dot.low {
   fill: #15803d;
@@ -292,16 +291,81 @@ path.dot.stale {
   border-radius: 3px;
   background: var(--tier);
 }
+#route {
+  position: relative;
+}
+#suggest {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  border: 1px solid var(--cy-border);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+#suggest button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--cy-border);
+  border-radius: 0;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+}
+#card {
+  margin: 0.5rem 0;
+  padding: 0.6rem;
+  border: 2px solid var(--cy-navy);
+  border-radius: 10px;
+  background: #fff;
+}
+#card[hidden] {
+  display: none;
+}
+#summary {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.5rem;
+}
+#card #go {
+  margin-bottom: 0.4rem;
+}
+#whole {
+  width: 100%;
+}
+.dest span {
+  display: inline-block;
+  transform: translate(-50%, -100%);
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.in-route .intro,
+.in-route #search,
+.in-route .near {
+  display: none;
+}
+
+/* Narrow screens: the map stays on top, the panel scrolls under it. */
 @media (max-width: 760px) {
   .layout {
     display: flex;
-    flex-direction: column-reverse;
-    overflow-y: auto;
-  }
-  .panel {
-    overflow: visible;
+    flex-direction: column;
   }
   .map {
-    flex: 0 0 45vh;
+    order: -1;
+    flex: 0 0 42vh;
+  }
+  .panel {
+    flex: 1;
+    min-height: 0;
+  }
+  .intro {
+    display: none;
   }
 }
