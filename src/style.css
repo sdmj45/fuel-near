@@ -66,9 +66,10 @@ button {
   padding: 0;
 }
 .station {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.1rem 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.5rem;
   cursor: pointer;
 }
 #list .station {
@@ -78,27 +79,62 @@ button {
   padding: 0.6rem;
   margin-bottom: 0.45rem;
 }
+.station .name {
+  flex-basis: 100%;
+  font-size: 1rem;
+}
 .station strong {
-  font-size: 1.25rem;
+  font-size: 1.3rem;
+}
+.station .fuel {
+  font-weight: 600;
+  font-size: 0.85rem;
 }
 .station em {
   font-style: normal;
   font-size: 0.75rem;
-  align-self: center;
-  justify-self: start;
   color: var(--cy-teal-ink);
   font-weight: 700;
 }
-.station span,
+.station .addr,
 .station small {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 .station small {
   color: var(--cy-muted);
 }
 .station a {
-  grid-column: 3;
-  grid-row: 1;
+  margin-left: auto;
+  padding: 0.2rem 0;
+  font-weight: 600;
+}
+.station table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 0.4rem 0;
+}
+.station td {
+  border-top: 1px solid var(--cy-border);
+  padding: 0.2rem 0.35rem 0.2rem 0;
+}
+.station tr.current {
+  font-weight: 700;
+}
+.station ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.station li {
+  background: var(--cy-bg);
+  border: 1px solid var(--cy-border);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.75rem;
 }
 /* One colour scale for the list and the map. */
 .low {

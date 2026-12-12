@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './couyaya.css';
 import './style.css';
-import { FUEL_NAMES, LOCALES, STRINGS, type Locale } from './i18n.ts';
+import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
   cheapestId,
   FUELS,
@@ -91,25 +91,56 @@ const day = new Intl.DateTimeFormat(lang, {
   minute: '2-digit',
 });
 const price = (p: number) => `${p.toFixed(3)} €`;
+const fuelName = (f: Fuel) =>
+  lang === 'zh-Hans' ? `${ZH_FUELS[f]} ${FUEL_NAMES[f]}` : FUEL_NAMES[f];
+const serviceName = (s: string) => {
+  // The feed mixes straight and typographic apostrophes.
+  const found = SERVICES[s.replace("'", '’')] ?? SERVICES[s];
+  if (lang === 'fr' || !found) return s;
+  return found[lang === 'en' ? 0 : 1];
+};
 
-function details(s: Station, best: boolean, tier: string) {
+// Station names (OpenStreetMap), loaded once; the page works without them.
+let names: Record<string, string> = {};
+const stationName = (s: Station) => names[s.id] ?? t.station;
+
+/** One station: the list shows the summary, the map popup adds all prices and services. */
+function details(s: Station, best: boolean, tier: string, full = false) {
   const stale = Date.now() - s.updated > STALE_MS;
-  return el(
+  const meta = [
+    `${s.km.toFixed(1)} km`,
+    `${t.updated} ${day.format(s.updated)}`,
+    ...(stale ? [t.stale] : []),
+    ...(s.allDay ? [t.allDay] : []),
+    ...(s.highway ? [t.highway] : []),
+  ];
+  const box = el(
     'div',
     { className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}` },
+    el('b', { className: 'name' }, stationName(s)),
     el('strong', {}, price(s.price)),
+    el('span', { className: 'fuel' }, fuelName(fuel)),
     ...(best ? [el('em', {}, t.cheapest)] : []),
-    el('span', {}, `${s.address}, ${s.city}`),
-    el(
-      'small',
-      {},
-      [
-        `${s.km.toFixed(1)} km`,
-        `${t.updated} ${day.format(s.updated)}`,
-        ...(stale ? [t.stale] : []),
-        ...(s.allDay ? [t.allDay] : []),
-      ].join(' · '),
-    ),
+    el('span', { className: 'addr' }, `${s.address}, ${s.city}`),
+    el('small', {}, meta.join(' · ')),
+  );
+  if (full) {
+    const rows = s.prices.map((p) =>
+      el(
+        'tr',
+        { className: p.fuel === fuel ? 'current' : '' },
+        el('td', {}, fuelName(p.fuel)),
+        el('td', {}, price(p.price)),
+        el('td', {}, day.format(p.updated)),
+      ),
+    );
+    for (const f of s.out)
+      rows.push(el('tr', {}, el('td', {}, fuelName(f)), el('td', { colSpan: 2 }, t.outOfStock)));
+    box.append(el('table', {}, el('tbody', {}, ...rows)));
+    if (s.services.length)
+      box.append(el('ul', {}, ...s.services.map((x) => el('li', {}, serviceName(x)))));
+  }
+  box.append(
     el(
       'a',
       {
@@ -120,6 +151,7 @@ function details(s: Station, best: boolean, tier: string) {
       t.route,
     ),
   );
+  return box;
 }
 
 function render(stations: Station[]) {
@@ -150,7 +182,7 @@ function render(stations: Station[]) {
       }),
       zIndexOffset: isBest ? 1000 : 0,
     })
-      .bindPopup(details(s, isBest, tier))
+      .bindPopup(() => details(s, isBest, tier, true), { minWidth: 250, maxHeight: 340 })
       .addTo(layer);
     const row = details(s, isBest, tier);
     row.tabIndex = 0;
@@ -165,6 +197,7 @@ function render(stations: Station[]) {
 }
 
 let request = 0;
+let shown: Station[] = [];
 async function load() {
   const mine = ++request;
   const status = $('#status');
@@ -174,10 +207,12 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const stations = parseStations(await res.json(), fuel, centre.lat, centre.lon, Date.now());
     if (mine !== request) return; // a newer search has started
+    shown = stations;
     render(stations);
     status.textContent = stations.length ? `${stations.length} ${t.count}` : t.none;
   } catch {
     if (mine !== request) return;
+    shown = [];
     render([]);
     const retry = el('button', { type: 'button' }, t.retry);
     retry.addEventListener('click', () => void load());
@@ -219,3 +254,10 @@ $('#locate').addEventListener('click', () => {
 });
 
 void load();
+fetch('/fuel/names.json')
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((n: Record<string, string>) => {
+    names = n;
+    if (shown.length) render(shown);
+  })
+  .catch(() => {});
