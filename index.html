@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="__LANG__">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__title__</title>
+    <meta name="description" content="__desc__" />
+    <meta name="theme-color" content="#ffffff" />
+    <!--robots-->
+    <link rel="icon" href="/fuel/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/fuel/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header class="cy-header cy-app-header">
+      <div class="cy-header-inner">
+        <a class="cy-logo" href="/__LANG__/" aria-label="Couyaya"
+          ><picture
+            ><source
+              srcset="/images/couyaya-logo-96.webp 1x, /images/couyaya-logo-160.webp 2x"
+              type="image/webp" />
+            <img src="/images/couyaya-logo-96.png" width="145" height="96" alt="Couyaya" /></picture
+        ></a>
+        <h1 class="cy-app-title">__h1__</h1>
+        <div class="cy-app-actions">
+          <nav id="langs" class="cy-langs" aria-label="Language"></nav>
+        </div>
+      </div>
+    </header>
+    <main class="layout">
+      <aside class="panel">
+        <p class="intro">__intro__</p>
+        <form id="search">
+          <input id="q" type="search" placeholder="__search__" aria-label="__search__" />
+          <button type="submit">__go__</button>
+          <button type="button" id="locate">__locate__</button>
+        </form>
+        <div id="fuels" class="chips"></div>
+        <label class="radius"
+          >__radius__
+          <select id="radius"></select
+        ></label>
+        <p id="status" role="status"></p>
+        <ol id="list"></ol>
+        <p class="legal">
+          __source__<br />__privacy__<br /><a href="mailto:contact@couyaya.com">__contact__</a>
+        </p>
+      </aside>
+      <div id="map" class="map" role="region" aria-label="Map"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

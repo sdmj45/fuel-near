@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { STRINGS, LOCALES } from '../src/i18n.ts';
+import { cheapestId, distanceKm, parseStations, queryUrl } from '../src/stations.ts';
+
+const now = Date.parse('2026-12-12T12:00:00Z');
+const row = (id: number, price: unknown, maj: string, extra = {}) => ({
+  id,
+  adresse: '1 rue Test',
+  cp: '75001',
+  ville: 'Paris',
+  geom: { lat: 48.86, lon: 2.35 },
+  gazole_prix: price,
+  gazole_maj: maj,
+  ...extra,
+});
+
+describe('stations', () => {
+  it('queries longitude first, only stations with that fuel', () => {
+    const where = new URL(queryUrl('gazole', 48.8566, 2.3522, 5)).searchParams.get('where');
+    expect(where).toBe(
+      "within_distance(geom, geom'POINT(2.35220 48.85660)', 5km) and gazole_prix is not null",
+    );
+  });
+
+  it('sorts by price and drops unusable rows', () => {
+    const out = parseStations(
+      [
+        row(1, 1.9, '2026-12-12T08:00:00Z'),
+        row(2, '1.75', '2026-12-11T08:00:00Z'),
+        row(3, 0.01, '2026-12-12T08:00:00Z'), // implausible
+        row(4, 1.5, '2026-10-01T08:00:00Z'), // older than 30 days
+        row(5, 1.6, '2026-12-12T08:00:00Z', { geom: null }),
+      ],
+      'gazole',
+      48.8566,
+      2.3522,
+      now,
+    );
+    expect(out.map((s) => s.id)).toEqual(['2', '1']);
+  });
+
+  it('never calls a week-old price the cheapest', () => {
+    const out = parseStations(
+      [row(1, 1.5, '2026-11-30T08:00:00Z'), row(2, 1.8, '2026-12-12T08:00:00Z')],
+      'gazole',
+      48.86,
+      2.35,
+      now,
+    );
+    expect(cheapestId(out, now)).toBe('2');
+  });
+
+  it('measures distance', () => {
+    expect(distanceKm(48.8566, 2.3522, 45.764, 4.8357)).toBeCloseTo(392, -1);
+  });
+
+  it('has every string in every language', () => {
+    for (const l of LOCALES) expect(Object.keys(STRINGS[l])).toEqual(Object.keys(STRINGS.fr));
+  });
+});

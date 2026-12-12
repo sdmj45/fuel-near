@@ -1,0 +1,13 @@
+{
+  // Static assets only (no Worker code, no request quota).
+  "name": "fuel-near",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "previews": {},
+  // Parent domain: couyaya.com/fuel* comes here; the hub Worker owns the rest of couyaya.com.
+  "routes": [
+    { "pattern": "couyaya.com/fuel/*", "zone_name": "couyaya.com" },
+    { "pattern": "couyaya.com/fuel", "zone_name": "couyaya.com" },
+  ],
+  "assets": { "directory": "dist" },
+}

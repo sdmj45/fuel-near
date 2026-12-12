@@ -1,0 +1,387 @@
+/*
+ * Couyaya design system — shared by couyaya.com and every tool (/water/, /parking/, /wifi/).
+ * Source of truth: sdmj45/hub src/couyaya.css. Tools keep a copy; change it here first, then copy.
+ * Only tokens and shared components (.cy-*) live here; page layout stays in each project.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src:
+    url('fonts/inter-latin.woff2') format('woff2-variations'),
+    url('fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Brand */
+  --cy-navy: #12365b;
+  --cy-navy-700: #0d2945;
+  --cy-teal: #10b9a5;
+  --cy-teal-ink: #0b7d70; /* teal for text and small UI on white (AA contrast) */
+  --cy-teal-50: #e8f8f5;
+  --cy-yellow: #ffc928;
+  --cy-red: #f04438;
+
+  /* Surfaces and text */
+  --cy-bg: #f6f8fa;
+  --cy-surface: #ffffff;
+  --cy-text: #172b3d;
+  --cy-muted: #687786;
+  --cy-border: #e3e8ee;
+  --cy-border-strong: #cfd7e0;
+
+  /* Services (accents only: icons, small badges, markers) */
+  --cy-toilets: #0e9384;
+  --cy-water: #1570ef;
+  --cy-wifi: #6941c6;
+  --cy-parking: #dc6803;
+
+  /* Shape, depth, space */
+  --cy-radius-sm: 10px;
+  --cy-radius: 14px;
+  --cy-radius-lg: 18px;
+  --cy-shadow-sm: 0 1px 2px rgba(18, 54, 91, 0.06);
+  --cy-shadow: 0 1px 2px rgba(18, 54, 91, 0.05), 0 10px 28px -14px rgba(18, 54, 91, 0.22);
+  --cy-ring: 0 0 0 3px rgba(16, 185, 165, 0.35);
+  --cy-s1: 4px;
+  --cy-s2: 8px;
+  --cy-s3: 12px;
+  --cy-s4: 16px;
+  --cy-s5: 24px;
+  --cy-s6: 32px;
+  --cy-s7: 48px;
+  --cy-s8: 64px;
+  --cy-max: 1160px;
+  --cy-header-h: 72px;
+
+  /* Type: Inter for Latin; Noto Sans SC / system CJK fonts take over for Chinese glyphs */
+  --cy-font:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --cy-font-zh:
+    'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --cy-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ---------- Shared components ---------- */
+
+.cy-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cy-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Header: white, compact, logo left, nav + languages right */
+.cy-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--cy-border);
+  backdrop-filter: saturate(1.4) blur(8px);
+  font-family: var(--cy-font);
+  color: var(--cy-text);
+}
+:lang(zh-Hans) .cy-header,
+.cy-header:lang(zh-Hans) {
+  font-family: var(--cy-font-zh);
+}
+.cy-header-inner {
+  max-width: var(--cy-max);
+  margin: 0 auto;
+  min-height: var(--cy-header-h);
+  padding: 0 var(--cy-s5);
+  display: flex;
+  align-items: center;
+  gap: var(--cy-s5);
+}
+.cy-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 8px;
+}
+.cy-logo img {
+  display: block;
+  height: 58px;
+  width: auto;
+}
+.cy-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--cy-s1);
+  margin-left: auto;
+}
+.cy-nav a {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--cy-text);
+  font-size: 0.94rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.cy-nav a:hover {
+  background: var(--cy-bg);
+  color: var(--cy-navy);
+}
+.cy-nav a[aria-current='page'] {
+  color: var(--cy-navy);
+  font-weight: 650;
+}
+.cy-langs {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--cy-border);
+  border-radius: 999px;
+  background: var(--cy-surface);
+}
+.cy-langs a {
+  min-width: 40px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--cy-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.cy-langs a:hover {
+  color: var(--cy-navy);
+}
+.cy-langs a[aria-current='true'],
+.cy-langs a[aria-current='page'] {
+  background: var(--cy-navy);
+  color: #fff;
+}
+.cy-menu {
+  display: none;
+}
+
+/* Buttons */
+.cy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cy-s2);
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--cy-radius-sm);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.cy-btn-primary {
+  background: var(--cy-navy);
+  color: #fff;
+}
+.cy-btn-primary:hover {
+  background: var(--cy-navy-700);
+}
+.cy-btn-secondary {
+  background: var(--cy-surface);
+  border-color: var(--cy-border-strong);
+  color: var(--cy-navy);
+}
+.cy-btn-secondary:hover {
+  border-color: var(--cy-navy);
+}
+.cy-btn-teal {
+  background: var(--cy-teal);
+  color: #06302b;
+}
+.cy-btn-teal:hover {
+  background: #0ea593;
+}
+.cy-btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Cards and badges */
+.cy-card {
+  background: var(--cy-surface);
+  border: 1px solid var(--cy-border);
+  border-radius: var(--cy-radius);
+  box-shadow: var(--cy-shadow-sm);
+}
+.cy-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--cy-bg);
+  color: var(--cy-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+:where(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--cy-ring);
+}
+
+/* Mobile header: logo + compact language switch + menu */
+@media (max-width: 760px) {
+  .cy-header-inner {
+    padding: 0 var(--cy-s4);
+    gap: var(--cy-s3);
+  }
+  .cy-logo img {
+    height: 48px;
+  }
+  .cy-header .cy-nav {
+    display: none;
+  }
+  .cy-header .cy-langs {
+    margin-left: auto;
+  }
+  .cy-langs a {
+    min-width: 34px;
+    padding: 5px 7px;
+  }
+  .cy-menu {
+    display: block;
+    position: relative;
+  }
+  .cy-menu summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--cy-border);
+    border-radius: 10px;
+    color: var(--cy-navy);
+    cursor: pointer;
+  }
+  .cy-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .cy-menu nav {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 220px;
+    display: grid;
+    padding: 6px;
+    background: var(--cy-surface);
+    border: 1px solid var(--cy-border);
+    border-radius: var(--cy-radius);
+    box-shadow: var(--cy-shadow);
+  }
+  .cy-menu nav a {
+    padding: 12px 14px;
+    border-radius: 8px;
+    color: var(--cy-text);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .cy-menu nav a:hover {
+    background: var(--cy-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Tool pages (full-screen maps): compact full-width header — logo · tool name · actions */
+.cy-app-header {
+  position: relative;
+}
+.cy-app-header .cy-header-inner {
+  max-width: none;
+  min-height: 60px;
+  padding: 0 16px;
+  gap: 12px;
+}
+.cy-app-header .cy-logo img {
+  height: 44px;
+}
+.cy-app-title {
+  min-width: 0;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--cy-border);
+  color: var(--cy-navy);
+  font-size: 1.02rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cy-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+.cy-app-actions .cy-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 0.9rem;
+}
+@media (max-width: 640px) {
+  .cy-app-header .cy-header-inner {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .cy-app-header .cy-logo img {
+    height: 38px;
+  }
+  .cy-app-title {
+    padding-left: 8px;
+    font-size: 0.92rem;
+  }
+  .cy-app-actions .cy-btn-label {
+    display: none;
+  }
+  .cy-app-actions .cy-btn {
+    padding: 0 9px;
+  }
+}

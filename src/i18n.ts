@@ -1,0 +1,96 @@
+import type { Fuel } from './stations.ts';
+
+export const LOCALES = ['fr', 'en', 'zh-Hans'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const FUEL_NAMES: Record<Fuel, string> = {
+  gazole: 'Gazole',
+  e10: 'SP95-E10',
+  sp98: 'SP98',
+  sp95: 'SP95',
+  e85: 'E85',
+  gplc: 'GPLc',
+};
+
+const fr = {
+  title: 'Prix des carburants près de vous – Couyaya',
+  desc: 'Carte des prix de l’essence et du gazole en France, à partir des données officielles.',
+  h1: 'Carburants',
+  intro: 'Prix déclarés par les stations (données officielles). Chaque prix indique sa date.',
+  search: 'Adresse ou ville',
+  go: 'Chercher',
+  locate: 'Autour de moi',
+  radius: 'Rayon',
+  loading: 'Chargement…',
+  none: 'Aucune station avec ce carburant dans ce rayon.',
+  failed: 'Impossible d’obtenir les prix pour le moment. Réessayez plus tard.',
+  retry: 'Réessayer',
+  notFound: 'Adresse introuvable.',
+  noGeo: 'Position non disponible.',
+  cheapest: 'Le moins cher',
+  stale: 'prix ancien',
+  updated: 'mis à jour',
+  allDay: '24 h/24',
+  route: 'Itinéraire',
+  count: 'stations',
+  source: 'Données : Ministère de l’Économie (Licence Ouverte). Carte : © OpenStreetMap.',
+  privacy:
+    'Votre position sert seulement à la recherche : elle est envoyée aux services de données, d’adresses et de carte, pas à Couyaya.',
+  contact: 'Contact',
+};
+type Strings = typeof fr;
+
+export const STRINGS: Record<Locale, Strings> = {
+  fr,
+  en: {
+    title: 'Fuel prices near you in France – Couyaya',
+    desc: 'Map of petrol and diesel prices in France, from official data.',
+    h1: 'Fuel prices',
+    intro: 'Prices declared by stations (official data). Each price shows its date.',
+    search: 'Address or town',
+    go: 'Search',
+    locate: 'Near me',
+    radius: 'Radius',
+    loading: 'Loading…',
+    none: 'No station sells this fuel within this radius.',
+    failed: 'Prices are unavailable right now. Please try again later.',
+    retry: 'Retry',
+    notFound: 'Address not found.',
+    noGeo: 'Location unavailable.',
+    cheapest: 'Cheapest',
+    stale: 'old price',
+    updated: 'updated',
+    allDay: '24/7',
+    route: 'Directions',
+    count: 'stations',
+    source: 'Data: French Ministry of the Economy (Licence Ouverte). Map: © OpenStreetMap.',
+    privacy:
+      'Your location is only used to search: it is sent to the data, address and map services, not to Couyaya.',
+    contact: 'Contact',
+  },
+  'zh-Hans': {
+    title: '法国附近油价 – Couyaya',
+    desc: '基于官方数据的法国汽油、柴油价格地图。',
+    h1: '附近油价',
+    intro: '价格由加油站申报（官方数据），每个价格都标明更新时间。',
+    search: '地址或城市',
+    go: '搜索',
+    locate: '我附近',
+    radius: '半径',
+    loading: '加载中…',
+    none: '这个范围内没有出售该油品的加油站。',
+    failed: '暂时取不到价格，请稍后再试。',
+    retry: '重试',
+    notFound: '找不到这个地址。',
+    noGeo: '无法获取位置。',
+    cheapest: '最便宜',
+    stale: '价格较旧',
+    updated: '更新于',
+    allDay: '24 小时',
+    route: '导航',
+    count: '个加油站',
+    source: '数据：法国经济部（Licence Ouverte）。地图：© OpenStreetMap。',
+    privacy: '位置只用于查询：会发送给数据、地址和地图服务，不会发给 Couyaya。',
+    contact: '联系我们',
+  },
+};

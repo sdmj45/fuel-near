@@ -1,0 +1,78 @@
+// The French government's fuel price feed (Licence Ouverte 2.0), queried straight from the browser.
+
+export const FUELS = ['gazole', 'e10', 'sp98', 'sp95', 'e85', 'gplc'] as const;
+export type Fuel = (typeof FUELS)[number];
+export const RADII = [2, 5, 10, 20] as const;
+
+const DATASET =
+  'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2';
+
+export interface Station {
+  id: string;
+  address: string;
+  city: string;
+  lat: number;
+  lon: number;
+  price: number;
+  updated: number;
+  allDay: boolean;
+  km: number;
+}
+
+export function queryUrl(fuel: Fuel, lat: number, lon: number, radiusKm: number): string {
+  const q = new URLSearchParams({
+    where: `within_distance(geom, geom'POINT(${lon.toFixed(5)} ${lat.toFixed(5)})', ${radiusKm}km) and ${fuel}_prix is not null`,
+    select: `id,adresse,ville,cp,geom,${fuel}_prix,${fuel}_maj,horaires_automate_24_24`,
+  });
+  return `${DATASET}/exports/json?${q}`;
+}
+
+export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((bLat - aLat) * rad) / 2) ** 2 +
+    Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(((bLon - aLon) * rad) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/** A price older than this is greyed out. */
+export const STALE_MS = 48 * 3600_000;
+/** Only a price this recent can be called the cheapest. */
+export const TRUSTED_MS = 7 * 86_400_000;
+/** Older than this and it is not shown at all. */
+export const DROP_MS = 30 * 86_400_000;
+
+export function parseStations(
+  rows: unknown,
+  fuel: Fuel,
+  lat: number,
+  lon: number,
+  now: number,
+): Station[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Station[] = [];
+  for (const r of rows as Record<string, unknown>[]) {
+    const geom = r.geom as { lat?: number; lon?: number } | null;
+    const price = Number(r[`${fuel}_prix`]);
+    const updated = Date.parse(String(r[`${fuel}_maj`] ?? ''));
+    // Reject missing or implausible values rather than show them as a bargain.
+    if (typeof geom?.lat !== 'number' || typeof geom.lon !== 'number') continue;
+    if (!(price > 0.3 && price < 5) || !(now - updated < DROP_MS)) continue;
+    out.push({
+      id: String(r.id),
+      address: String(r.adresse ?? ''),
+      city: `${r.cp ?? ''} ${r.ville ?? ''}`.trim(),
+      lat: geom.lat,
+      lon: geom.lon,
+      price,
+      updated,
+      allDay: r.horaires_automate_24_24 === 'Oui',
+      km: distanceKm(lat, lon, geom.lat, geom.lon),
+    });
+  }
+  return out.sort((a, b) => a.price - b.price || a.km - b.km);
+}
+
+export function cheapestId(stations: Station[], now: number): string | undefined {
+  return stations.find((s) => now - s.updated < TRUSTED_MS)?.id;
+}
