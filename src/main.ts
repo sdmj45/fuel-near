@@ -3,13 +3,17 @@ import 'leaflet/dist/leaflet.css';
 import './couyaya.css';
 import './style.css';
 import { brandOf } from './brands.ts';
+import { CORRIDOR_KM, corridorBoxes, onRoute, routeUrl, type LonLat } from './route.ts';
 import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
+  around,
   cheapestId,
   FUELS,
   parseStations,
+  inBox,
   MIN_ZOOM,
   queryUrl,
+  RADII,
   STALE_MS,
   tierOf,
   type Fuel,
@@ -45,6 +49,23 @@ let centre = { lat: 48.8566, lon: 2.3522 };
 if (Math.abs(num('lat')) <= 90 && Math.abs(num('lon')) <= 180)
   centre = { lat: num('lat'), lon: num('lon') };
 let fuel = (FUELS.find((f) => f === pref('fuel.type')) ?? 'gazole') as Fuel;
+let radius: number = RADII.find((r) => r === Number(pref('fuel.radius'))) ?? 5;
+
+/** What is being searched: the visible map, around me, or along a route. */
+interface Trip {
+  line: LonLat[];
+  km: number;
+  minutes: number;
+  /** Empty when the trip starts where the driver is. */
+  from: string;
+  to: string;
+}
+let mode: 'area' | 'near' | 'route' = 'area';
+let me = centre;
+let trip: Trip | undefined;
+/** In route mode only the cheapest get a price tag; the others are dots. */
+const ROUTE_TAGS = 15;
+const LIST_MAX = 100;
 
 // A very quick swipe must not fling the map out of the country.
 const map = L.map('map', { inertiaMaxSpeed: 1500 }).setView([centre.lat, centre.lon], 13);
@@ -79,6 +100,15 @@ for (const f of FUELS) {
   $('#fuels').append(b);
 }
 
+const select = $<HTMLSelectElement>('#radius');
+for (const r of RADII)
+  select.append(el('option', { value: String(r), selected: r === radius }, `${r} km`));
+select.addEventListener('change', () => {
+  radius = Number(select.value);
+  pref('fuel.radius', select.value);
+  if (mode === 'near') showNear();
+});
+
 const day = new Intl.DateTimeFormat(lang, {
   day: 'numeric',
   month: 'short',
@@ -109,11 +139,31 @@ function badge(s: Station) {
   return mark;
 }
 
+/** Google Maps: to the station, or to the destination with the station as a stop. */
+function directions(s: Station) {
+  const q = new URLSearchParams({ api: '1' });
+  if (mode === 'route' && trip) {
+    if (trip.from) q.set('origin', trip.from);
+    q.set('destination', trip.to);
+    q.set('waypoints', `${s.lat},${s.lon}`);
+  } else q.set('destination', `${s.lat},${s.lon}`);
+  return `https://www.google.com/maps/dir/?${q}`;
+}
+
 /** One station: the list shows the summary, the map popup adds all prices and services. */
 function details(s: Station, best: boolean, tier: string, full = false) {
   const stale = Date.now() - s.updated > STALE_MS;
   const meta = [
-    `${s.km.toFixed(1)} km`,
+    ...(s.along === undefined
+      ? [`${s.km.toFixed(1)} km`]
+      : [
+          lang === 'zh-Hans'
+            ? `出发后 ${s.along.toFixed(0)} 公里`
+            : `${t.atKm} ${s.along.toFixed(0)}`,
+          lang === 'zh-Hans'
+            ? `${t.offRoute} ${s.off!.toFixed(1)} 公里`
+            : `${s.off!.toFixed(1)} km ${t.offRoute}`,
+        ]),
     `${t.updated} ${day.format(s.updated)}`,
     ...(stale ? [t.stale] : []),
     ...(s.allDay ? [t.allDay] : []),
@@ -148,52 +198,85 @@ function details(s: Station, best: boolean, tier: string, full = false) {
   box.append(
     el(
       'a',
-      {
-        href: `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`,
-        target: '_blank',
-        rel: 'noopener',
-      },
-      t.route,
+      { href: directions(s), target: '_blank', rel: 'noopener' },
+      mode === 'route' ? t.via : t.route,
     ),
   );
   return box;
 }
 
+/** Draws the stations; returns how to open the cheapest one. */
 function render(stations: Station[]) {
   layer.clearLayers();
   $('#list').replaceChildren();
-  L.circleMarker([centre.lat, centre.lon], {
-    radius: 7,
-    color: '#fff',
-    fillColor: '#2563eb',
-    fillOpacity: 1,
-  }).addTo(layer);
+  let openBest: (() => void) | undefined;
+  if (mode === 'near')
+    L.circle([me.lat, me.lon], { radius: radius * 1000, weight: 1, fillOpacity: 0.04 }).addTo(
+      layer,
+    );
+  if (mode === 'route' && trip)
+    L.polyline(
+      trip.line.map(([lon, lat]) => [lat, lon] as [number, number]),
+      { color: '#2563eb', weight: 5, opacity: 0.7, interactive: false },
+    ).addTo(layer);
+  const start = mode === 'route' ? trip?.line[0] : undefined;
+  L.circleMarker(
+    start ? [start[1], start[0]] : mode === 'near' ? [me.lat, me.lon] : [centre.lat, centre.lon],
+    {
+      radius: 7,
+      color: '#fff',
+      fillColor: '#2563eb',
+      fillOpacity: 1,
+    },
+  ).addTo(layer);
   const best = cheapestId(stations, Date.now());
   const base = (stations.find((s) => s.id === best) ?? stations[0])?.price ?? 0;
+  // A recommendation comes first: the cheapest price that is recent enough to trust.
+  const sorted =
+    mode === 'area'
+      ? stations
+      : [...stations].sort((a, b) => Number(b.id === best) - Number(a.id === best));
   // Cheapest last, so its marker ends up on top.
-  for (const s of [...stations].reverse()) {
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const s = sorted[i]!;
     const isBest = s.id === best;
     const stale = Date.now() - s.updated > STALE_MS;
     const tier = tierOf(s.price, base);
     const size: [number, number] = isBest ? [90, 60] : [76, 50];
-    const marker = L.marker([s.lat, s.lon], {
-      icon: L.divIcon({
-        className: `pin ${stale ? 'stale' : tier}${isBest ? ' best' : ''}`,
-        html: el('div', {}, badge(s), el('b', {}, `${isBest ? '★ ' : ''}${s.price.toFixed(2)}`)),
-        iconSize: size,
-        // The tip below the label marks the station.
-        iconAnchor: [size[0] / 2, size[1] + 6],
-      }),
-      zIndexOffset: isBest ? 1000 : 0,
-    }).addTo(layer);
+    const dot = mode === 'route' && i >= ROUTE_TAGS;
+    const marker = dot
+      ? L.circleMarker([s.lat, s.lon], {
+          radius: 6,
+          weight: 2,
+          color: '#fff',
+          fillOpacity: 1,
+          className: `dot ${stale ? 'stale' : tier}`,
+        }).addTo(layer)
+      : L.marker([s.lat, s.lon], {
+          icon: L.divIcon({
+            className: `pin ${stale ? 'stale' : tier}${isBest ? ' best' : ''}`,
+            html: el(
+              'div',
+              {},
+              badge(s),
+              el('b', {}, `${isBest ? '★ ' : ''}${s.price.toFixed(2)}`),
+            ),
+            iconSize: size,
+            // The tip below the label marks the station.
+            iconAnchor: [size[0] / 2, size[1] + 6],
+          }),
+          zIndexOffset: isBest ? 1000 : 0,
+        }).addTo(layer);
     const open = () => {
-      popup.options.offset = [0, -size[1] - 4];
+      popup.options.offset = [0, dot ? -4 : -size[1] - 4];
       popup
         .setLatLng([s.lat, s.lon])
         .setContent(details(s, isBest, tier, true))
         .openOn(map);
     };
     marker.on('click', open);
+    if (isBest) openBest = open;
+    if (i >= LIST_MAX) continue;
     const row = details(s, isBest, tier);
     row.tabIndex = 0;
     row.addEventListener('click', (e) => {
@@ -204,46 +287,145 @@ function render(stations: Station[]) {
     });
     $('#list').prepend(el('li', {}, row));
   }
+  return openBest;
 }
 
 let request = 0;
 let shown: Station[] = [];
-/** Loads the stations in the visible part of the map. */
-async function load() {
+const duration = (min: number) =>
+  `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+
+/** Loads the stations of the current search. `pick` also opens the cheapest one. */
+async function load(pick = false) {
   const mine = ++request;
   const status = $('#status');
-  if (map.getZoom() < MIN_ZOOM) {
+  $('#reset').hidden = mode === 'area';
+  if (mode === 'area' && map.getZoom() < MIN_ZOOM) {
     shown = [];
     render([]);
     status.textContent = t.zoomIn;
     return;
   }
   status.textContent = t.loading;
-  const b = map.getBounds();
-  // Distances are from the searched point while it is in view, else from the middle of the map.
-  const from = b.contains([centre.lat, centre.lon])
-    ? centre
-    : { lat: map.getCenter().lat, lon: map.getCenter().lng };
-  const box = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
+  let area: string;
+  let from = me;
+  if (mode === 'near') area = around(me.lat, me.lon, radius);
+  else if (mode === 'route' && trip) {
+    const step = Math.max(25, trip.km / 25);
+    area = corridorBoxes(trip.line, CORRIDOR_KM, step).map(inBox).join(' or ');
+  } else {
+    const b = map.getBounds();
+    // Distances are from the searched point while it is in view, else from the middle of the map.
+    from = b.contains([centre.lat, centre.lon])
+      ? centre
+      : { lat: map.getCenter().lat, lon: map.getCenter().lng };
+    area = inBox({
+      south: b.getSouth(),
+      west: b.getWest(),
+      north: b.getNorth(),
+      east: b.getEast(),
+    });
+  }
   try {
-    const res = await fetch(queryUrl(fuel, box));
+    const res = await fetch(queryUrl(fuel, area));
     if (!res.ok) throw new Error(String(res.status));
-    const stations = parseStations(await res.json(), fuel, from.lat, from.lon, Date.now());
+    let stations = parseStations(await res.json(), fuel, from.lat, from.lon, Date.now());
     if (mine !== request) return; // a newer search has started
+    if (mode === 'route' && trip) {
+      const { line } = trip;
+      stations = stations
+        .map((s) => ({ ...s, ...onRoute(s.lat, s.lon, line) }))
+        .filter((s) => s.off <= CORRIDOR_KM);
+    }
     shown = stations;
-    render(stations);
-    status.textContent = stations.length ? `${stations.length} ${t.count}` : t.none;
+    const openBest = render(stations);
+    const count = stations.length ? `${stations.length} ${t.count}` : t.none;
+    status.textContent =
+      mode === 'route' && trip
+        ? `${t.trajet} ${trip.km.toFixed(0)} km · ${duration(trip.minutes)} · ${stations.length} ${t.onWay}`
+        : count;
+    if (pick && mode === 'near') openBest?.();
   } catch {
     if (mine !== request) return;
     shown = [];
     render([]);
     const retry = el('button', { type: 'button' }, t.retry);
-    retry.addEventListener('click', () => void load());
+    retry.addEventListener('click', () => void load(pick));
     status.replaceChildren(t.failed, ' ', retry);
   }
 }
 
+function showNear() {
+  mode = 'near';
+  map.closePopup();
+  map.fitBounds(L.latLng(me.lat, me.lon).toBounds(radius * 2000));
+  void load(true);
+}
+
+const position = () =>
+  new Promise<{ lat: number; lon: number }>((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('unsupported'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      reject,
+      { timeout: 10_000, maximumAge: 60_000 },
+    );
+  });
+
+async function geocode(q: string): Promise<LonLat | undefined> {
+  const res = await fetch(
+    `https://data.geopf.fr/geocodage/search?limit=1&q=${encodeURIComponent(q)}`,
+  );
+  const found = (await res.json()) as { features?: { geometry: { coordinates: LonLat } }[] };
+  return found.features?.[0]?.geometry.coordinates;
+}
+
+async function plan(fromText: string, toText: string) {
+  const mine = ++request;
+  const status = $('#status');
+  const fail = (message: string) => {
+    if (mine === request) status.textContent = message;
+  };
+  status.textContent = t.loading;
+  let from: LonLat | undefined;
+  try {
+    if (fromText) from = await geocode(fromText);
+    else {
+      const p = await position().catch(() => undefined);
+      if (!p) return fail(t.noGeo);
+      from = [p.lon, p.lat];
+    }
+    const to = await geocode(toText);
+    if (!from || !to) return fail(t.notFound);
+    const res = await fetch(routeUrl(from, to));
+    if (!res.ok) return fail(t.noRoute);
+    const r = (await res.json()) as {
+      geometry: { coordinates: LonLat[] };
+      distance: number;
+      duration: number;
+    };
+    if (mine !== request) return;
+    const line = r.geometry.coordinates;
+    trip = {
+      line,
+      km: r.distance / 1000,
+      minutes: r.duration / 60,
+      from: fromText ? `${from[1]},${from[0]}` : '',
+      to: `${to[1]},${to[0]}`,
+    };
+    mode = 'route';
+    map.closePopup();
+    map.fitBounds(L.latLngBounds(line.map(([lon, lat]) => [lat, lon] as [number, number])), {
+      padding: [50, 70],
+    });
+    void load();
+  } catch {
+    fail(t.noRoute);
+  }
+}
+
 function moveTo(lat: number, lon: number) {
+  mode = 'area';
   centre = { lat, lon };
   history.replaceState(null, '', `?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
   map.closePopup();
@@ -254,7 +436,8 @@ function moveTo(lat: number, lon: number) {
 let timer: number | undefined;
 map.on('moveend', () => {
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => void load(), 300);
+  // Around-me and route results stay put while the map is explored.
+  if (mode === 'area') timer = window.setTimeout(() => void load(), 300);
 });
 
 $('#search').addEventListener('submit', async (e) => {
@@ -262,13 +445,7 @@ $('#search').addEventListener('submit', async (e) => {
   const q = $<HTMLInputElement>('#q').value.trim();
   if (q.length < 3) return;
   try {
-    const res = await fetch(
-      `https://data.geopf.fr/geocodage/search?limit=1&q=${encodeURIComponent(q)}`,
-    );
-    const found = (await res.json()) as {
-      features?: { geometry: { coordinates: [number, number] } }[];
-    };
-    const c = found.features?.[0]?.geometry.coordinates;
+    const c = await geocode(q);
     if (!c) return void ($('#status').textContent = t.notFound);
     moveTo(c[1], c[0]);
   } catch {
@@ -277,10 +454,27 @@ $('#search').addEventListener('submit', async (e) => {
 });
 
 $('#locate').addEventListener('click', () => {
-  navigator.geolocation?.getCurrentPosition(
-    (p) => moveTo(p.coords.latitude, p.coords.longitude),
+  $('#status').textContent = t.loading;
+  position().then(
+    (p) => {
+      me = centre = p;
+      showNear();
+    },
     () => ($('#status').textContent = t.noGeo),
   );
+});
+
+$('#route').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const to = $<HTMLInputElement>('#to').value.trim();
+  if (to.length >= 3) void plan($<HTMLInputElement>('#from').value.trim(), to);
+});
+
+$('#reset').addEventListener('click', () => {
+  mode = 'area';
+  map.closePopup();
+  if (map.getZoom() < MIN_ZOOM) map.setZoom(MIN_ZOOM);
+  void load();
 });
 
 void load();

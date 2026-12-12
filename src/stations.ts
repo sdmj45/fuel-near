@@ -5,6 +5,9 @@ export type Fuel = (typeof FUELS)[number];
 /** Below this zoom the view holds too many stations to show as price tags. */
 export const MIN_ZOOM = 12;
 
+/** Choices for "the cheapest around me", in km. */
+export const RADII = [2, 5, 10, 20] as const;
+
 export interface Box {
   south: number;
   west: number;
@@ -31,11 +34,20 @@ export interface Station {
   highway: boolean;
   allDay: boolean;
   km: number;
+  /** Set when searching along a route: km from the start, and km off the route. */
+  along?: number;
+  off?: number;
 }
 
-export function queryUrl(fuel: Fuel, box: Box): string {
+/** Where-clauses for queryUrl. */
+export const inBox = (b: Box) =>
+  `in_bbox(geom, ${[b.south, b.west, b.north, b.east].map((n) => n.toFixed(5)).join(', ')})`;
+export const around = (lat: number, lon: number, km: number) =>
+  `within_distance(geom, geom'POINT(${lon.toFixed(5)} ${lat.toFixed(5)})', ${km}km)`;
+
+export function queryUrl(fuel: Fuel, area: string): string {
   const q = new URLSearchParams({
-    where: `in_bbox(geom, ${[box.south, box.west, box.north, box.east].map((n) => n.toFixed(5)).join(', ')}) and ${fuel}_prix is not null`,
+    where: `(${area}) and ${fuel}_prix is not null`,
     select: [
       'id,adresse,ville,cp,geom,pop,horaires_automate_24_24,services_service',
       ...FUELS.map((f) => `${f}_prix,${f}_maj,${f}_rupture_type`),
