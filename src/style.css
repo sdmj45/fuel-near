@@ -100,29 +100,65 @@ button {
   grid-column: 3;
   grid-row: 1;
 }
-.station.best strong {
-  color: var(--cy-teal-ink);
+/* One colour scale for the list and the map. */
+.low {
+  --tier: #15803d;
 }
-.station.stale strong {
-  color: var(--cy-muted);
+.mid {
+  --tier: #b45309;
 }
-.pin {
-  background: #fff;
-  border: 1px solid var(--cy-navy);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  line-height: 20px;
+.high {
+  --tier: #b91c1c;
 }
-.pin.stale {
-  border-color: #aaa;
-  color: #777;
+.stale {
+  --tier: #6b7280;
 }
-.pin.best {
-  background: var(--cy-teal-ink);
-  border-color: var(--cy-teal-ink);
+.station strong {
+  color: var(--tier);
+}
+/* Map price tags: solid colour, white outline and shadow so they stand out from the tiles. */
+.pin b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--tier);
   color: #fff;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--tier);
+}
+.pin.best b {
+  font-size: 18px;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.8rem;
+  margin: 0.4rem 0;
+}
+.keys span::before {
+  content: '';
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 3px;
+  background: var(--tier);
 }
 @media (max-width: 760px) {
   .layout {

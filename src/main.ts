@@ -10,6 +10,7 @@ import {
   queryUrl,
   RADII,
   STALE_MS,
+  tierOf,
   type Fuel,
   type Station,
 } from './stations.ts';
@@ -91,11 +92,11 @@ const day = new Intl.DateTimeFormat(lang, {
 });
 const price = (p: number) => `${p.toFixed(3)} €`;
 
-function details(s: Station, best: boolean) {
+function details(s: Station, best: boolean, tier: string) {
   const stale = Date.now() - s.updated > STALE_MS;
   return el(
     'div',
-    { className: `station${stale ? ' stale' : ''}${best ? ' best' : ''}` },
+    { className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}` },
     el('strong', {}, price(s.price)),
     ...(best ? [el('em', {}, t.cheapest)] : []),
     el('span', {}, `${s.address}, ${s.city}`),
@@ -131,21 +132,27 @@ function render(stations: Station[]) {
     fillOpacity: 1,
   }).addTo(layer);
   const best = cheapestId(stations, Date.now());
+  const base = (stations.find((s) => s.id === best) ?? stations[0])?.price ?? 0;
   // Cheapest last, so its marker ends up on top.
   for (const s of [...stations].reverse()) {
     const isBest = s.id === best;
     const stale = Date.now() - s.updated > STALE_MS;
+    const tier = tierOf(s.price, base);
+    const size: [number, number] = isBest ? [78, 34] : [60, 28];
     const marker = L.marker([s.lat, s.lon], {
       icon: L.divIcon({
-        className: `pin${isBest ? ' best' : ''}${stale ? ' stale' : ''}`,
-        html: s.price.toFixed(2),
-        iconSize: [44, 22],
+        className: `pin ${stale ? 'stale' : tier}${isBest ? ' best' : ''}`,
+        html: `<b>${isBest ? '★ ' : ''}${s.price.toFixed(2)}</b>`,
+        iconSize: size,
+        // The tip below the label marks the station.
+        iconAnchor: [size[0] / 2, size[1] + 6],
+        popupAnchor: [0, -size[1] - 4],
       }),
       zIndexOffset: isBest ? 1000 : 0,
     })
-      .bindPopup(details(s, isBest))
+      .bindPopup(details(s, isBest, tier))
       .addTo(layer);
-    const row = details(s, isBest);
+    const row = details(s, isBest, tier);
     row.tabIndex = 0;
     row.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a')) return;
