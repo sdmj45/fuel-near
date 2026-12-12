@@ -76,3 +76,12 @@ export function parseStations(
 export function cheapestId(stations: Station[], now: number): string | undefined {
   return stations.find((s) => now - s.updated < TRUSTED_MS)?.id;
 }
+
+export type Tier = 'low' | 'mid' | 'high';
+
+/** Colour by how much more than the cheapest recent price: up to 5 c, up to 12 c, or more. */
+export function tierOf(price: number, cheapest: number): Tier {
+  const extra = Math.round((price - cheapest) * 1000) / 1000;
+  if (extra <= 0.05) return 'low';
+  return extra <= 0.12 ? 'mid' : 'high';
+}

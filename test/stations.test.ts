@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STRINGS, LOCALES } from '../src/i18n.ts';
-import { cheapestId, distanceKm, parseStations, queryUrl } from '../src/stations.ts';
+import { cheapestId, distanceKm, parseStations, queryUrl, tierOf } from '../src/stations.ts';
 
 const now = Date.parse('2026-12-12T12:00:00Z');
 const row = (id: number, price: unknown, maj: string, extra = {}) => ({
@@ -48,6 +48,16 @@ describe('stations', () => {
       now,
     );
     expect(cheapestId(out, now)).toBe('2');
+  });
+
+  it('colours prices by the gap to the cheapest', () => {
+    expect([1.86, 1.91, 1.92, 1.98, 1.99].map((p) => tierOf(p, 1.86))).toEqual([
+      'low',
+      'low',
+      'mid',
+      'mid',
+      'high',
+    ]);
   });
 
   it('measures distance', () => {
