@@ -1,5 +1,5 @@
 /*
- * Couyaya design system — shared by couyaya.com and every tool (/water/, /parking/, /wifi/).
+ * Couyaya design system — shared by couyaya.com and every tool (/water/, /parking/, /wifi/, /fuel/, cards).
  * Source of truth: sdmj45/hub src/couyaya.css. Tools keep a copy; change it here first, then copy.
  * Only tokens and shared components (.cy-*) live here; page layout stays in each project.
  */
@@ -9,45 +9,47 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src:
-    url('fonts/inter-latin.woff2') format('woff2-variations'),
-    url('fonts/inter-latin.woff2') format('woff2');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+  src: url('fonts/inter-latin.woff2') format('woff2-variations'), url('fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  /* Brand */
-  --cy-navy: #12365b;
-  --cy-navy-700: #0d2945;
-  --cy-teal: #10b9a5;
-  --cy-teal-ink: #0b7d70; /* teal for text and small UI on white (AA contrast) */
-  --cy-teal-50: #e8f8f5;
+  /* Brand. The --cy-teal* names are kept so tool styles keep working; they now carry the accent colours. */
+  --cy-navy: #172b4d;
+  --cy-navy-700: #0f1e38;
+  --cy-blue: #315b8a;
+  --cy-orange: #ff8a45;
+  --cy-teal: var(--cy-orange); /* accent: fills, highlights */
+  --cy-teal-ink: var(--cy-blue); /* links, icons and small UI on white (AA) */
+  --cy-teal-50: #eef3f9;
   --cy-yellow: #ffc928;
-  --cy-red: #f04438;
+  --cy-red: #d92d20;
 
   /* Surfaces and text */
-  --cy-bg: #f6f8fa;
+  --cy-bg: #f7f9fc;
   --cy-surface: #ffffff;
-  --cy-text: #172b3d;
-  --cy-muted: #687786;
-  --cy-border: #e3e8ee;
-  --cy-border-strong: #cfd7e0;
+  --cy-text: #475569;
+  --cy-heading: var(--cy-navy);
+  --cy-muted: #64748b;
+  --cy-border: #e5eaf1;
+  --cy-border-strong: #cbd5e1;
 
   /* Services (accents only: icons, small badges, markers) */
   --cy-toilets: #0e9384;
   --cy-water: #1570ef;
   --cy-wifi: #6941c6;
   --cy-parking: #dc6803;
+  --cy-corner: #1f6f5c;
+  --cy-fuel: #c11574;
 
   /* Shape, depth, space */
   --cy-radius-sm: 10px;
   --cy-radius: 14px;
   --cy-radius-lg: 18px;
-  --cy-shadow-sm: 0 1px 2px rgba(18, 54, 91, 0.06);
-  --cy-shadow: 0 1px 2px rgba(18, 54, 91, 0.05), 0 10px 28px -14px rgba(18, 54, 91, 0.22);
-  --cy-ring: 0 0 0 3px rgba(16, 185, 165, 0.35);
+  --cy-shadow-sm: 0 1px 2px rgba(23, 43, 77, 0.06);
+  --cy-shadow: 0 1px 2px rgba(23, 43, 77, 0.05), 0 10px 28px -14px rgba(23, 43, 77, 0.22);
+  --cy-ring: 0 0 0 3px rgba(49, 91, 138, 0.45);
   --cy-s1: 4px;
   --cy-s2: 8px;
   --cy-s3: 12px;
@@ -60,12 +62,10 @@
   --cy-header-h: 72px;
 
   /* Type: Inter for Latin; Noto Sans SC / system CJK fonts take over for Chinese glyphs */
-  --cy-font:
-    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC',
+  --cy-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC',
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --cy-font-zh:
-    'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC',
-    'Microsoft YaHei', system-ui, sans-serif;
+  --cy-font-zh: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'Microsoft YaHei',
+    system-ui, sans-serif;
   --cy-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -89,6 +89,38 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Loading, empty and error states */
+.cy-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--cy-s2);
+  padding: var(--cy-s5);
+  border: 1px solid var(--cy-border);
+  border-radius: var(--cy-radius);
+  background: var(--cy-surface);
+  box-shadow: var(--cy-shadow);
+  color: var(--cy-text);
+  text-align: center;
+}
+.cy-state-error {
+  border-color: #f3c2bd;
+}
+.cy-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--cy-border-strong);
+  border-top-color: var(--cy-orange);
+  border-radius: 50%;
+  animation: cy-spin 0.8s linear infinite;
+}
+@keyframes cy-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 /* Header: white, compact, logo left, nav + languages right */
@@ -139,9 +171,7 @@
   font-size: 0.94rem;
   font-weight: 500;
   text-decoration: none;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 .cy-nav a:hover {
   background: var(--cy-bg);
@@ -167,9 +197,7 @@
   font-weight: 600;
   text-align: center;
   text-decoration: none;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 .cy-langs a:hover {
   color: var(--cy-navy);
@@ -199,11 +227,7 @@
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    box-shadow 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .cy-btn-primary {
   background: var(--cy-navy);
@@ -220,12 +244,14 @@
 .cy-btn-secondary:hover {
   border-color: var(--cy-navy);
 }
-.cy-btn-teal {
-  background: var(--cy-teal);
-  color: #06302b;
+.cy-btn-teal,
+.cy-btn-accent {
+  background: var(--cy-orange);
+  color: var(--cy-navy);
 }
-.cy-btn-teal:hover {
-  background: #0ea593;
+.cy-btn-teal:hover,
+.cy-btn-accent:hover {
+  background: #ff9d63;
 }
 .cy-btn[disabled] {
   opacity: 0.6;
@@ -383,5 +409,29 @@
   }
   .cy-app-actions .cy-btn {
     padding: 0 9px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Narrow phones: keep the tool name visible next to the logo by compacting the logo and the language pill */
+  .cy-app-header .cy-header-inner {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .cy-app-header .cy-logo img {
+    height: 32px;
+  }
+  .cy-app-title {
+    flex: 1 1 0;
+    padding-left: 6px;
+    font-size: 0.9rem;
+  }
+  .cy-app-actions {
+    gap: 6px;
+  }
+  .cy-app-actions .cy-langs a {
+    min-width: 28px;
+    padding: 4px 5px;
+    font-size: 0.78rem;
   }
 }

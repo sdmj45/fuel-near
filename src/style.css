@@ -352,6 +352,77 @@ path.dot.stale {
 }
 
 /* Narrow screens: the map stays on top, the panel scrolls under it. */
+/* Search panel: white, grouped controls; the cheapest station stands out. */
+.panel {
+  background: var(--cy-surface);
+  border-right: 1px solid var(--cy-border);
+  padding: 1rem;
+}
+.intro {
+  margin-top: 0;
+}
+input,
+select,
+button {
+  min-height: 42px;
+  border-color: var(--cy-border-strong);
+  border-radius: var(--cy-radius-sm);
+}
+.chips button {
+  min-height: 38px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+#status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--cy-navy);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+#status.cy-state {
+  flex-direction: column;
+  font-weight: 500;
+  box-shadow: none;
+}
+#list .station.best {
+  border: 2px solid var(--cy-orange);
+  background: #fff8f3;
+}
+#list .station.best em {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--cy-orange);
+  color: var(--cy-navy);
+}
+.station strong {
+  font-variant-numeric: tabular-nums;
+}
+/* Price tiers are also marked by a symbol, not colour alone. */
+.keys span.low::after {
+  content: ' ●';
+}
+.keys span.mid::after {
+  content: ' ◆';
+}
+.keys span.high::after {
+  content: ' ▲';
+}
+.station.low strong::after {
+  content: ' ●';
+  font-size: 0.7rem;
+}
+.station.mid strong::after {
+  content: ' ◆';
+  font-size: 0.7rem;
+}
+.station.high strong::after {
+  content: ' ▲';
+  font-size: 0.7rem;
+}
+
 @media (max-width: 760px) {
   .layout {
     display: flex;
