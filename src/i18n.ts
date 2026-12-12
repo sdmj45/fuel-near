@@ -73,6 +73,9 @@ const fr = {
   offRoute: 'de la route',
   via: 'Y aller en route',
   noRoute: 'Itinéraire introuvable.',
+  nav: 'Navigation avec',
+  goDest: '▶ Lancer la navigation vers la destination',
+  first: 'Aller d’abord à cette station',
 
   loading: 'Chargement…',
   none: 'Aucune station avec ce carburant dans cette zone.',
@@ -123,6 +126,9 @@ export const STRINGS: Record<Locale, Strings> = {
     offRoute: 'off the route',
     via: 'Drive via this station',
     noRoute: 'No route found.',
+    nav: 'Navigate with',
+    goDest: '▶ Start navigation to the destination',
+    first: 'Drive to this station first',
 
     loading: 'Loading…',
     none: 'No station sells this fuel in this area.',
@@ -169,6 +175,9 @@ export const STRINGS: Record<Locale, Strings> = {
     offRoute: '离路线',
     via: '经此站导航',
     noRoute: '找不到路线。',
+    nav: '导航软件',
+    goDest: '▶ 开始导航到目的地',
+    first: '先导航到此站',
 
     loading: '加载中…',
     none: '这个区域内没有出售该油品的加油站。',

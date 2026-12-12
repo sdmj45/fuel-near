@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import './couyaya.css';
 import './style.css';
 import { brandOf } from './brands.ts';
+import { canStop, NAV_APPS, navUrl, type NavApp } from './nav.ts';
 import { CORRIDOR_KM, corridorBoxes, onRoute, routeUrl, type LonLat } from './route.ts';
 import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
@@ -61,6 +62,8 @@ interface Trip {
   to: string;
 }
 let mode: 'area' | 'near' | 'route' = 'area';
+let app: NavApp =
+  (Object.keys(NAV_APPS) as NavApp[]).find((a) => a === pref('fuel.nav')) ?? 'google';
 let me = centre;
 let trip: Trip | undefined;
 /** In route mode only the cheapest get a price tag; the others are dots. */
@@ -109,6 +112,24 @@ select.addEventListener('change', () => {
   if (mode === 'near') showNear();
 });
 
+const navSelect = $<HTMLSelectElement>('#nav');
+for (const [value, label] of Object.entries(NAV_APPS))
+  navSelect.append(el('option', { value, selected: value === app }, label));
+navSelect.addEventListener('change', () => {
+  app = navSelect.value as NavApp;
+  pref('fuel.nav', app);
+  map.closePopup();
+  destinationLink();
+  if (shown.length) render(shown);
+});
+
+/** "Drive to the destination", shown once a route is planned. */
+function destinationLink() {
+  const a = $<HTMLAnchorElement>('#go');
+  a.hidden = mode !== 'route' || !trip;
+  if (trip) a.href = navUrl(app, trip.to, trip.from);
+}
+
 const day = new Intl.DateTimeFormat(lang, {
   day: 'numeric',
   month: 'short',
@@ -139,15 +160,11 @@ function badge(s: Station) {
   return mark;
 }
 
-/** Google Maps: to the station, or to the destination with the station as a stop. */
+/** To the station, or (Google Maps only) to the destination with the station as a stop. */
 function directions(s: Station) {
-  const q = new URLSearchParams({ api: '1' });
-  if (mode === 'route' && trip) {
-    if (trip.from) q.set('origin', trip.from);
-    q.set('destination', trip.to);
-    q.set('waypoints', `${s.lat},${s.lon}`);
-  } else q.set('destination', `${s.lat},${s.lon}`);
-  return `https://www.google.com/maps/dir/?${q}`;
+  const station = `${s.lat},${s.lon}`;
+  if (mode === 'route' && trip && canStop(app)) return navUrl(app, trip.to, trip.from, station);
+  return navUrl(app, station);
 }
 
 /** One station: the list shows the summary, the map popup adds all prices and services. */
@@ -199,7 +216,7 @@ function details(s: Station, best: boolean, tier: string, full = false) {
     el(
       'a',
       { href: directions(s), target: '_blank', rel: 'noopener' },
-      mode === 'route' ? t.via : t.route,
+      mode !== 'route' ? t.route : canStop(app) ? t.via : t.first,
     ),
   );
   return box;
@@ -291,6 +308,9 @@ function render(stations: Station[]) {
 }
 
 let request = 0;
+// A route being planned has its own counter: reloading the map must not cancel it.
+let planId = 0;
+let planning = false;
 let shown: Station[] = [];
 const duration = (min: number) =>
   `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
@@ -300,6 +320,7 @@ async function load(pick = false) {
   const mine = ++request;
   const status = $('#status');
   $('#reset').hidden = mode === 'area';
+  destinationLink();
   if (mode === 'area' && map.getZoom() < MIN_ZOOM) {
     shown = [];
     render([]);
@@ -327,7 +348,7 @@ async function load(pick = false) {
     });
   }
   try {
-    const res = await fetch(queryUrl(fuel, area));
+    const res = await fetch(queryUrl(fuel, area), { signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(String(res.status));
     let stations = parseStations(await res.json(), fuel, from.lat, from.lon, Date.now());
     if (mine !== request) return; // a newer search has started
@@ -356,6 +377,8 @@ async function load(pick = false) {
 }
 
 function showNear() {
+  planId++;
+  planning = false;
   mode = 'near';
   map.closePopup();
   map.fitBounds(L.latLng(me.lat, me.lon).toBounds(radius * 2000));
@@ -372,8 +395,12 @@ const position = () =>
     );
   });
 
+// A lookup must never leave the page on "loading": no HTTP cache (seen hanging), and a time limit.
+const lookup = (url: string) =>
+  fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+
 async function geocode(q: string): Promise<LonLat | undefined> {
-  const res = await fetch(
+  const res = await lookup(
     `https://data.geopf.fr/geocodage/search?limit=1&q=${encodeURIComponent(q)}`,
   );
   const found = (await res.json()) as { features?: { geometry: { coordinates: LonLat } }[] };
@@ -381,10 +408,15 @@ async function geocode(q: string): Promise<LonLat | undefined> {
 }
 
 async function plan(fromText: string, toText: string) {
-  const mine = ++request;
+  const mine = ++planId;
+  planning = true;
+  window.clearTimeout(timer);
+  request++; // a map load still in flight must not overwrite the planning status
   const status = $('#status');
   const fail = (message: string) => {
-    if (mine === request) status.textContent = message;
+    if (mine !== planId) return;
+    planning = false;
+    status.textContent = message;
   };
   status.textContent = t.loading;
   let from: LonLat | undefined;
@@ -397,14 +429,15 @@ async function plan(fromText: string, toText: string) {
     }
     const to = await geocode(toText);
     if (!from || !to) return fail(t.notFound);
-    const res = await fetch(routeUrl(from, to));
+    const res = await lookup(routeUrl(from, to));
     if (!res.ok) return fail(t.noRoute);
     const r = (await res.json()) as {
       geometry: { coordinates: LonLat[] };
       distance: number;
       duration: number;
     };
-    if (mine !== request) return;
+    if (mine !== planId) return;
+    planning = false;
     const line = r.geometry.coordinates;
     trip = {
       line,
@@ -425,6 +458,8 @@ async function plan(fromText: string, toText: string) {
 }
 
 function moveTo(lat: number, lon: number) {
+  planId++;
+  planning = false;
   mode = 'area';
   centre = { lat, lon };
   history.replaceState(null, '', `?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
@@ -437,7 +472,7 @@ let timer: number | undefined;
 map.on('moveend', () => {
   window.clearTimeout(timer);
   // Around-me and route results stay put while the map is explored.
-  if (mode === 'area') timer = window.setTimeout(() => void load(), 300);
+  if (mode === 'area' && !planning) timer = window.setTimeout(() => void load(), 300);
 });
 
 $('#search').addEventListener('submit', async (e) => {

@@ -7,8 +7,10 @@
     <meta name="description" content="__desc__" />
     <meta name="theme-color" content="#ffffff" />
     <!--robots-->
-    <link rel="icon" href="/fuel/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/fuel/apple-touch-icon.png" />
+    <!-- The Couyaya icons, served by the main site on the same domain. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/images/couyaya-mascot-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/images/couyaya-mascot-180.png" />
   </head>
   <body>
     <header class="cy-header cy-app-header">
@@ -40,6 +42,10 @@
             <select id="radius"></select
           ></label>
         </div>
+        <label class="nav"
+          >__nav__
+          <select id="nav"></select
+        ></label>
         <details id="trip">
           <summary>__trip__</summary>
           <form id="route">
@@ -54,6 +60,7 @@
           ><span class="high">__high__</span><span class="stale">__stale__</span>
         </p>
         <p id="status" role="status"></p>
+        <a id="go" target="_blank" rel="noopener" hidden>__goDest__</a>
         <button type="button" id="reset" hidden>__reset__</button>
         <ol id="list"></ol>
         <p class="legal">
