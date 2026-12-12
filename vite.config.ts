@@ -2,12 +2,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { LOCALES, STRINGS, type Locale } from './src/i18n.ts';
+import { seoLinks } from './src/seo.ts';
 
 // The site lives under a path of the parent domain (see sdmj45/hub docs/CONVENTIONS.md).
 const BASE = '/fuel/';
 const DIST = resolve(import.meta.dirname, 'dist');
 // noindex until tested on phones; set INDEXABLE=1 to open it to search engines.
 const indexable = process.env.INDEXABLE === '1';
+const SITE = process.env.SITE_URL || 'https://couyaya.com';
 
 const render = (html: string, lang: Locale) =>
   html
@@ -16,6 +18,7 @@ const render = (html: string, lang: Locale) =>
       /__([a-zA-Z0-9]+)__/g,
       (_, k: string) => STRINGS[lang][k as keyof (typeof STRINGS)['fr']],
     )
+    .replace('<!--seo-->', seoLinks(SITE, BASE, lang))
     .replace('<!--robots-->', indexable ? '' : '<meta name="robots" content="noindex" />');
 
 const HEADERS = `${BASE}*
