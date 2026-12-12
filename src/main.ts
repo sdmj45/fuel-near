@@ -257,7 +257,7 @@ function render(stations: Station[]) {
   if (mode === 'route' && trip) {
     L.polyline(
       trip.line.map(([lon, lat]) => [lat, lon] as [number, number]),
-      { color: '#2563eb', weight: 6, opacity: 0.8, interactive: false },
+      { color: '#315b8a', weight: 6, opacity: 0.8, interactive: false },
     ).addTo(layer);
     L.marker([end![1], end![0]], {
       icon: L.divIcon({ className: 'dest', html: el('span', {}, t.dest), iconSize: [0, 0] }),
@@ -268,7 +268,7 @@ function render(stations: Station[]) {
   const start = mode === 'route' ? trip?.line[0] : undefined;
   L.circleMarker(
     start ? [start[1], start[0]] : mode === 'near' ? [me.lat, me.lon] : [centre.lat, centre.lon],
-    { radius: 7, color: '#fff', fillColor: '#2563eb', fillOpacity: 1 },
+    { radius: 7, color: '#fff', fillColor: '#315b8a', fillOpacity: 1 },
   ).addTo(layer);
   const best = cheapestId(stations, Date.now());
   const base = (stations.find((s) => s.id === best) ?? stations[0])?.price ?? 0;
@@ -344,6 +344,26 @@ let shown: Station[] = [];
 const duration = (min: number) =>
   `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 
+/** The line above the list: plain text, or with a spinner while a request is running. */
+function setStatus(text: string, busy = false) {
+  const status = $('#status');
+  status.className = '';
+  status.replaceChildren(...(busy ? [el('span', { className: 'cy-spinner' })] : []), text);
+}
+
+/** The price feed, asked twice before giving up: a hung or 5xx first request often succeeds again. */
+async function prices(url: string): Promise<unknown> {
+  for (let tries = 2; ; tries--) {
+    try {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (error) {
+      if (tries <= 1) throw error;
+    }
+  }
+}
+
 /** Loads the stations of the current search. `pick` also opens the cheapest one. */
 async function load(pick = false) {
   const mine = ++request;
@@ -352,10 +372,10 @@ async function load(pick = false) {
   if (mode === 'area' && map.getZoom() < MIN_ZOOM) {
     shown = [];
     render([]);
-    status.textContent = t.zoomIn;
+    setStatus(t.zoomIn);
     return;
   }
-  status.textContent = mode === 'route' ? t.searching : t.loading;
+  setStatus(mode === 'route' ? t.searching : t.loading, true);
   let area: string;
   let from = me;
   if (mode === 'near') area = around(me.lat, me.lon, radius);
@@ -376,9 +396,8 @@ async function load(pick = false) {
     });
   }
   try {
-    const res = await fetch(queryUrl(fuel, area), { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(String(res.status));
-    let stations = parseStations(await res.json(), fuel, from.lat, from.lon, Date.now());
+    const rows = await prices(queryUrl(fuel, area));
+    let stations = parseStations(rows, fuel, from.lat, from.lon, Date.now());
     if (mine !== request) return; // a newer search has started
     if (mode === 'route' && trip) {
       const { line } = trip;
@@ -388,17 +407,20 @@ async function load(pick = false) {
     }
     shown = stations;
     const openBest = render(stations);
-    status.textContent = !stations.length
-      ? t.none
-      : `${stations.length} ${mode === 'route' ? t.onWay : t.count}`;
+    setStatus(
+      !stations.length ? t.none : `${stations.length} ${mode === 'route' ? t.onWay : t.count}`,
+    );
     if (pick && mode === 'near') openBest?.();
-  } catch {
+  } catch (error) {
     if (mine !== request) return;
+    // Kept in the console so a failure can be diagnosed (HTTP status, CORS, timeout).
+    console.warn('fuel prices request failed', error);
     shown = [];
     render([]);
     const retry = el('button', { type: 'button' }, t.retry);
     retry.addEventListener('click', () => void load(pick));
-    status.replaceChildren(t.failed, ' ', retry);
+    status.className = 'cy-state cy-state-error';
+    status.replaceChildren(t.failed, retry);
   }
 }
 
@@ -468,10 +490,10 @@ async function plan() {
   const fail = (message: string) => {
     if (mine !== planId) return;
     planning = false;
-    status.textContent = message;
+    setStatus(message);
     status.scrollIntoView({ block: 'nearest' });
   };
-  status.textContent = t.routing;
+  setStatus(t.routing, true);
   const fromInput = $<HTMLInputElement>('#from');
   const typed = fromInput.value.trim();
   try {
@@ -588,21 +610,21 @@ $('#search').addEventListener('submit', async (e) => {
   if (q.length < 3) return;
   try {
     const c = (await suggest(q))[0]?.at;
-    if (!c) return void ($('#status').textContent = t.notFound);
+    if (!c) return void setStatus(t.notFound);
     moveTo(c[1], c[0]);
   } catch {
-    $('#status').textContent = t.notFound;
+    setStatus(t.notFound);
   }
 });
 
 $('#locate').addEventListener('click', () => {
-  $('#status').textContent = t.loading;
+  setStatus(t.loading, true);
   position().then(
     (p) => {
       me = centre = p;
       showNear();
     },
-    () => ($('#status').textContent = t.noGeo),
+    () => setStatus(t.noGeo),
   );
 });
 
@@ -621,7 +643,19 @@ $('#reset').addEventListener('click', () => {
   void load();
 });
 
-void load();
+// ?me=1: ?lat=&lon= is the visitor's own position, located on couyaya.com: list what is around it,
+// then check the live position in case the link is old.
+if (params.get('me') === '1' && me.lat === num('lat') && me.lon === num('lon')) {
+  showNear();
+  position().then(
+    (p) => {
+      if (mode !== 'near' || L.latLng(p.lat, p.lon).distanceTo([me.lat, me.lon]) < 100) return;
+      me = centre = p;
+      showNear();
+    },
+    () => {},
+  );
+} else void load();
 fetch('/fuel/names.json')
   .then((r) => (r.ok ? r.json() : {}))
   .then((n: Record<string, string>) => {

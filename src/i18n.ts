@@ -88,7 +88,8 @@ const fr = {
   loading: 'Chargement…',
   none: 'Aucune station avec ce carburant dans cette zone.',
   zoomIn: 'Zoomez pour voir les stations.',
-  failed: 'Impossible d’obtenir les prix pour le moment. Réessayez plus tard.',
+  failed:
+    'La source officielle des prix (data.economie.gouv.fr) est momentanément inaccessible. Aucun prix n’est affiché plutôt qu’un prix incertain. Réessayez dans un instant.',
   retry: 'Réessayer',
   notFound: 'Adresse introuvable.',
   noGeo: 'Position non disponible.',
@@ -149,7 +150,8 @@ export const STRINGS: Record<Locale, Strings> = {
     loading: 'Loading…',
     none: 'No station sells this fuel in this area.',
     zoomIn: 'Zoom in to see the stations.',
-    failed: 'Prices are unavailable right now. Please try again later.',
+    failed:
+      'The official price source (data.economie.gouv.fr) is temporarily unreachable. No price is shown rather than an uncertain one. Please try again shortly.',
     retry: 'Retry',
     notFound: 'Address not found.',
     noGeo: 'Location unavailable.',
@@ -206,7 +208,8 @@ export const STRINGS: Record<Locale, Strings> = {
     loading: '加载中…',
     none: '这个区域内没有出售该油品的加油站。',
     zoomIn: '放大地图后显示加油站。',
-    failed: '暂时取不到价格，请稍后再试。',
+    failed:
+      '官方油价数据源（data.economie.gouv.fr）暂时无法访问。为避免展示不可靠的价格，暂不显示任何价格，请稍后重试。',
     retry: '重试',
     notFound: '找不到这个地址。',
     noGeo: '无法获取位置。',
