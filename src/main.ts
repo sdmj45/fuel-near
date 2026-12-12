@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './couyaya.css';
 import './style.css';
+import { brandOf } from './brands.ts';
 import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
   cheapestId,
@@ -104,6 +105,16 @@ const serviceName = (s: string) => {
 let names: Record<string, string> = {};
 const stationName = (s: Station) => names[s.id] ?? t.station;
 
+/** The brand's logo, or a lettered badge in its colour. */
+function badge(s: Station) {
+  const b = brandOf(names[s.id]);
+  const src = b.logo ? `/fuel/logos/${b.logo}.svg` : b.letter === '⛽' ? '/fuel/icon.svg' : '';
+  if (src) return el('img', { className: 'logo', src, alt: '' });
+  const mark = el('span', { className: 'logo letter' }, b.letter);
+  mark.style.background = b.color;
+  return mark;
+}
+
 /** One station: the list shows the summary, the map popup adds all prices and services. */
 function details(s: Station, best: boolean, tier: string, full = false) {
   const stale = Date.now() - s.updated > STALE_MS;
@@ -117,7 +128,7 @@ function details(s: Station, best: boolean, tier: string, full = false) {
   const box = el(
     'div',
     { className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}` },
-    el('b', { className: 'name' }, stationName(s)),
+    el('b', { className: 'name' }, badge(s), stationName(s)),
     el('strong', {}, price(s.price)),
     el('span', { className: 'fuel' }, fuelName(fuel)),
     ...(best ? [el('em', {}, t.cheapest)] : []),
@@ -170,11 +181,11 @@ function render(stations: Station[]) {
     const isBest = s.id === best;
     const stale = Date.now() - s.updated > STALE_MS;
     const tier = tierOf(s.price, base);
-    const size: [number, number] = isBest ? [78, 34] : [60, 28];
+    const size: [number, number] = isBest ? [90, 60] : [76, 50];
     const marker = L.marker([s.lat, s.lon], {
       icon: L.divIcon({
         className: `pin ${stale ? 'stale' : tier}${isBest ? ' best' : ''}`,
-        html: `<b>${isBest ? '★ ' : ''}${s.price.toFixed(2)}</b>`,
+        html: el('div', {}, badge(s), el('b', {}, `${isBest ? '★ ' : ''}${s.price.toFixed(2)}`)),
         iconSize: size,
         // The tip below the label marks the station.
         iconAnchor: [size[0] / 2, size[1] + 6],

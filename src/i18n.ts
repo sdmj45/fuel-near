@@ -81,7 +81,7 @@ const fr = {
   route: 'Itinéraire',
   count: 'stations',
   source:
-    'Données : Ministère de l’Économie (Licence Ouverte). Carte et noms des stations : © OpenStreetMap.',
+    'Données : Ministère de l’Économie (Licence Ouverte). Carte et noms des stations : © OpenStreetMap. Les logos sont des marques de leurs propriétaires ; Couyaya n’est lié à aucun d’eux.',
   privacy:
     'Votre position sert seulement à la recherche : elle est envoyée aux services de données, d’adresses et de carte, pas à Couyaya.',
   contact: 'Contact',
@@ -118,7 +118,7 @@ export const STRINGS: Record<Locale, Strings> = {
     route: 'Directions',
     count: 'stations',
     source:
-      'Data: French Ministry of the Economy (Licence Ouverte). Map and station names: © OpenStreetMap.',
+      'Data: French Ministry of the Economy (Licence Ouverte). Map and station names: © OpenStreetMap. Logos are trademarks of their owners; Couyaya is not affiliated with them.',
     privacy:
       'Your location is only used to search: it is sent to the data, address and map services, not to Couyaya.',
     contact: 'Contact',
@@ -150,7 +150,8 @@ export const STRINGS: Record<Locale, Strings> = {
     allDay: '24 小时',
     route: '导航',
     count: '个加油站',
-    source: '数据：法国经济部（Licence Ouverte）。地图和站名：© OpenStreetMap。',
+    source:
+      '数据：法国经济部（Licence Ouverte）。地图和站名：© OpenStreetMap。品牌标志为各公司的商标，Couyaya 与它们无关联。',
     privacy: '位置只用于查询：会发送给数据、地址和地图服务，不会发给 Couyaya。',
     contact: '联系我们',
   },
