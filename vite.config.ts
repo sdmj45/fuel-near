@@ -1,15 +1,22 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { LOCALES, STRINGS, type Locale } from './src/i18n.ts';
 import { seoLinks } from './src/seo.ts';
+import { aboutHtml, aboutStats } from './src/about.ts';
 
 // The site lives under a path of the parent domain (see sdmj45/hub docs/CONVENTIONS.md).
 const BASE = '/fuel/';
 const DIST = resolve(import.meta.dirname, 'dist');
-// noindex until tested on phones; set INDEXABLE=1 to open it to search engines.
-const indexable = process.env.INDEXABLE === '1';
+// Open to search engines for the production build on main (Workers Builds sets WORKERS_CI_BRANCH) or INDEXABLE=1;
+// previews and local builds stay noindex. INDEXABLE=0 forces it off.
+const indexable =
+  process.env.INDEXABLE === '1' ||
+  (process.env.INDEXABLE !== '0' && process.env.WORKERS_CI_BRANCH === 'main');
 const SITE = process.env.SITE_URL || 'https://couyaya.com';
+const STATS = aboutStats(
+  JSON.parse(readFileSync(resolve(import.meta.dirname, 'public/names.json'), 'utf8')),
+);
 
 const render = (html: string, lang: Locale) =>
   html
@@ -19,6 +26,7 @@ const render = (html: string, lang: Locale) =>
       (_, k: string) => STRINGS[lang][k as keyof (typeof STRINGS)['fr']],
     )
     .replace('<!--seo-->', seoLinks(SITE, BASE, lang))
+    .replace('<!--about-->', aboutHtml(lang, STATS, SITE))
     .replace('<!--robots-->', indexable ? '' : '<meta name="robots" content="noindex" />');
 
 const HEADERS = `${BASE}*
@@ -52,9 +60,22 @@ function localePages(): Plugin {
       mkdirSync(DIST, { recursive: true });
       writeFileSync(
         resolve(DIST, '_redirects'),
-        `/ ${BASE}fr/ 302\n/fuel ${BASE}fr/ 302\n${BASE} ${BASE}fr/ 302\n`,
+        `/ ${BASE}fr/ 301\n/fuel ${BASE}fr/ 301\n${BASE} ${BASE}fr/ 301\n`,
       );
       writeFileSync(resolve(DIST, '_headers'), HEADERS);
+      const site = SITE.replace(/\/$/, '');
+      const loc = (l: Locale) => `${site}${BASE}${l}/`;
+      const alts = [
+        ...LOCALES.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${loc(l)}"/>`),
+        `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc('fr')}"/>`,
+      ].join('\n');
+      const urls = LOCALES.map((l) => `  <url>\n    <loc>${loc(l)}</loc>\n${alts}\n  </url>`).join(
+        '\n',
+      );
+      writeFileSync(
+        resolve(DIST, 'fuel', 'sitemap.xml'),
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`,
+      );
     },
   };
 }
