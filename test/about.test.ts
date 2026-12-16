@@ -10,7 +10,7 @@ describe('about block', () => {
     for (const l of ['fr', 'en', 'zh-Hans'] as const) {
       const html = aboutHtml(l, stats, 'https://couyaya.com/');
       expect(html).toContain('href="https://couyaya.com/cards/"');
-      expect(html.replace(/[  , ]/g, '')).toContain('1234');
+      expect(html.replace(/[\s,]/g, '')).toContain('1234');
       expect(html).toContain('56');
     }
   });
