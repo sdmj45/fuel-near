@@ -28,7 +28,7 @@ export function aboutHtml(lang: Locale, s: AboutStats, site: string): string {
   const base = site.replace(/\/$/, '');
   const links = `<a href="${base}/${lang}/">Couyaya</a> · <a href="${base}/cards/">${
     { fr: 'Cartes cadeaux', en: 'Gift cards', 'zh-Hans': '礼品卡' }[lang]
-  }</a> · <a href="https://learn.couyaya.com/decouvrir">Couyaya Learn</a>`;
+  }</a> · <a href="https://learn.couyaya.com/decouvrir">Couyaya Learn</a> · <a href="https://learn.couyaya.com/code">Code de la route</a>`;
   const t = {
     fr: {
       h: 'D’où viennent ces prix ?',
