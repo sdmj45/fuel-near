@@ -440,3 +440,13 @@ button {
     display: none;
   }
 }
+
+.about {
+  color: var(--cy-muted);
+  font-size: 0.85rem;
+  margin: 1rem 0;
+}
+.about h2 {
+  font-size: 1rem;
+  color: var(--cy-text, inherit);
+}
