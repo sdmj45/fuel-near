@@ -5,7 +5,14 @@ import './style.css';
 import { brandOf } from './brands.ts';
 import { canStop, NAV_APPS, navUrl, type NavApp } from './nav.ts';
 import { serviceIcon, sortServices } from './services.ts';
-import { CORRIDOR_KM, corridorBoxes, onRoute, routeUrl, type LonLat } from './route.ts';
+import {
+  CORRIDOR_KM,
+  corridorBoxes,
+  onRoute,
+  routeUrl,
+  type LonLat,
+  type RouteKind,
+} from './route.ts';
 import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
   around,
@@ -58,6 +65,7 @@ interface Trip {
   line: LonLat[];
   km: number;
   minutes: number;
+  kind: RouteKind;
   label: string;
   /** Empty when the trip starts where the driver is. */
   from: string;
@@ -68,6 +76,11 @@ let app: NavApp =
   (Object.keys(NAV_APPS) as NavApp[]).find((a) => a === pref('fuel.nav')) ?? 'google';
 let me = centre;
 let trip: Trip | undefined;
+/** Both roads to the same place, and the stations along each. */
+let trips: Partial<Record<RouteKind, Trip>> = {};
+let tripStations: Partial<Record<RouteKind, Station[]>> = {};
+let sameRoute = false;
+let range = Number(pref('fuel.range')) || 0;
 /** Stations along a route: in driving order, or cheapest first. */
 let sort: 'road' | 'price' = 'road';
 /** In route mode only the cheapest get a price tag, so the route stays visible; the rest are dots. */
@@ -138,14 +151,62 @@ function routeControls() {
   document.body.classList.toggle('in-route', on);
   $('#card').hidden = !on;
   $('#sort').hidden = !on;
+  $('#rangebox').hidden = !on;
+  $('#kinds').hidden = !on;
   $('#reset').hidden = mode === 'area';
   if (!on) return;
+  kindTabs();
   $('#summary').replaceChildren(
     el('b', {}, `→ ${trip!.label}`),
     el('span', {}, `${trip!.km.toFixed(0)} km · ${duration(trip!.minutes)}`),
   );
   destinationLink();
 }
+
+/** Reachable with the range given (one way, plus the detour to the pump); no range = all. */
+const reachable = (s: Station) => !range || (s.along ?? 0) + (s.off ?? 0) <= range;
+
+/** The two roads side by side, each with its length, time and cheapest reachable price. */
+function kindTabs() {
+  const box = $('#kinds');
+  box.replaceChildren();
+  const kinds = (['fast', 'free'] as RouteKind[]).filter((k) => trips[k]);
+  if (kinds.length < 2) {
+    box.hidden = !sameRoute;
+    if (sameRoute) box.append(el('small', {}, t.sameRoute));
+    return;
+  }
+  for (const k of kinds) {
+    const tr = trips[k]!;
+    const low = tripStations[k]?.filter(reachable)[0];
+    const b = el(
+      'button',
+      { type: 'button' },
+      el('b', {}, k === 'fast' ? t.tollOk : t.tollFree),
+      el('small', {}, `${tr.km.toFixed(0)} km · ${duration(tr.minutes)}`),
+      el('small', {}, low ? `${t.cheapestShort} ${price(low.price)}` : '…'),
+    );
+    b.setAttribute('aria-pressed', String(trip === tr));
+    b.addEventListener('click', () => {
+      trip = tr;
+      shown = tripStations[k] ?? [];
+      routeControls();
+      render(shown);
+      fitRoute();
+    });
+    box.append(b);
+  }
+}
+
+$<HTMLInputElement>('#range').value = range ? String(range) : '';
+$<HTMLInputElement>('#range').addEventListener('input', (e) => {
+  range = Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0);
+  pref('fuel.range', String(range));
+  if (mode === 'route') {
+    kindTabs();
+    render(shown);
+  }
+});
 
 for (const b of $('#sort').querySelectorAll('button'))
   b.addEventListener('click', () => {
@@ -215,20 +276,24 @@ async function copyAddress(btn: HTMLButtonElement, s: Station) {
   setTimeout(() => (btn.textContent = old), 1500);
 }
 
+/** Along a route: how far from the start by road, and the detour to get to the pump and back. */
+function distanceLine(s: Station) {
+  const far = !reachable(s);
+  const line = el(
+    'span',
+    { className: `dist${far ? ' far' : ''}` },
+    el('b', {}, `🧭 ${s.along!.toFixed(0)} km`),
+    ` ${t.fromStart} · ${t.detour} +${(s.off! * 2).toFixed(1)} km`,
+  );
+  if (far) line.append(el('em', {}, ` ⚠ ${t.beyond}`));
+  return line;
+}
+
 /** One station: the list shows the summary, the map popup adds all prices and services. */
 function details(s: Station, best: boolean, tier: string, full = false) {
   const stale = Date.now() - s.updated > STALE_MS;
   const meta = [
-    ...(s.along === undefined
-      ? [`${s.km.toFixed(1)} km`]
-      : [
-          lang === 'zh-Hans'
-            ? `出发后 ${s.along.toFixed(0)} 公里`
-            : `${t.atKm} ${s.along.toFixed(0)}`,
-          lang === 'zh-Hans'
-            ? `${t.offRoute} ${s.off!.toFixed(1)} 公里`
-            : `${s.off!.toFixed(1)} km ${t.offRoute}`,
-        ]),
+    ...(s.along === undefined ? [`${s.km.toFixed(1)} km`] : []),
     `${t.updated} ${day.format(s.updated)}`,
     ...(stale ? [t.stale] : []),
     ...(s.allDay ? [t.allDay] : []),
@@ -251,12 +316,15 @@ function details(s: Station, best: boolean, tier: string, full = false) {
   );
   const box = el(
     'div',
-    { className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}` },
+    {
+      className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}${s.along !== undefined && !reachable(s) ? ' beyond' : ''}`,
+    },
     el('b', { className: 'name' }, badge(s), stationName(s)),
     el('strong', {}, price(s.price)),
     el('span', { className: 'fuel' }, fuelName(fuel)),
     ...(best ? [el('em', {}, mode === 'route' ? t.cheapestWay : t.cheapest)] : []),
     addr,
+    ...(s.along === undefined ? [] : [distanceLine(s)]),
     el('small', {}, meta.join(' · ')),
   );
   if (full) {
@@ -329,7 +397,7 @@ function render(stations: Station[]) {
     start ? [start[1], start[0]] : mode === 'near' ? [me.lat, me.lon] : [centre.lat, centre.lon],
     { radius: 7, color: '#fff', fillColor: '#315b8a', fillOpacity: 1 },
   ).addTo(layer);
-  const best = cheapestId(stations, Date.now());
+  const best = cheapestId(mode === 'route' ? stations.filter(reachable) : stations, Date.now());
   const base = (stations.find((s) => s.id === best) ?? stations[0])?.price ?? 0;
   const opens = new Map<string, () => void>();
   // `stations` is in price order. Cheapest last, so its marker ends up on top.
@@ -439,8 +507,7 @@ async function load(pick = false) {
   let from = me;
   if (mode === 'near') area = around(me.lat, me.lon, radius);
   else if (mode === 'route' && trip) {
-    const step = Math.max(25, trip.km / 25);
-    area = corridorBoxes(trip.line, CORRIDOR_KM, step).map(inBox).join(' or ');
+    area = '';
   } else {
     const b = map.getBounds();
     // Distances are from the searched point while it is in view, else from the middle of the map.
@@ -455,14 +522,29 @@ async function load(pick = false) {
     });
   }
   try {
-    const rows = await prices(queryUrl(fuel, area));
-    let stations = parseStations(rows, fuel, from.lat, from.lon, Date.now());
-    if (mine !== request) return; // a newer search has started
+    let stations: Station[];
     if (mode === 'route' && trip) {
-      const { line } = trip;
-      stations = stations
-        .map((s) => ({ ...s, ...onRoute(s.lat, s.lon, line) }))
-        .filter((s) => s.off <= CORRIDOR_KM);
+      // Each road gets its own stations, so the two can be compared.
+      const active = trip;
+      tripStations = {};
+      await Promise.all(
+        (Object.values(trips) as Trip[]).map(async (tr) => {
+          const step = Math.max(25, tr.km / 25);
+          const where = corridorBoxes(tr.line, CORRIDOR_KM, step).map(inBox).join(' or ');
+          const rows = await prices(queryUrl(fuel, where));
+          const all = parseStations(rows, fuel, tr.line[0]![1], tr.line[0]![0], Date.now());
+          tripStations[tr.kind] = all
+            .map((s) => ({ ...s, ...onRoute(s.lat, s.lon, tr.line) }))
+            .filter((s) => s.off <= CORRIDOR_KM);
+        }),
+      );
+      if (mine !== request) return;
+      stations = tripStations[active.kind] ?? [];
+      routeControls();
+    } else {
+      const rows = await prices(queryUrl(fuel, area));
+      stations = parseStations(rows, fuel, from.lat, from.lon, Date.now());
+      if (mine !== request) return; // a newer search has started
     }
     shown = stations;
     const openBest = render(stations);
@@ -595,24 +677,43 @@ async function plan() {
     }
     const to = await find($<HTMLInputElement>('#to'));
     if (!from || !to) return fail(t.notFound);
-    const res = await lookup(routeUrl(from, to.at));
-    if (!res.ok) return fail(t.noRoute);
-    const r = (await res.json()) as {
-      geometry: { coordinates: LonLat[] };
-      distance: number;
-      duration: number;
+    const ask = async (kind: RouteKind) => {
+      const res = await lookup(routeUrl(from, to.at, kind));
+      if (!res.ok) throw new Error(`route ${res.status}`);
+      const r = (await res.json()) as {
+        geometry: { coordinates: LonLat[] };
+        distance: number;
+        duration: number;
+      };
+      return {
+        line: r.geometry.coordinates,
+        km: r.distance / 1000,
+        minutes: r.duration / 60,
+        kind,
+        label: to.label,
+        from: typed ? `${from[1]},${from[0]}` : '',
+        to: `${to.at[1]},${to.at[0]}`,
+      } satisfies Trip;
     };
+    const [fast, free] = await Promise.allSettled([ask('fast'), ask('free')]);
+    // Without motorways may fail (no such road) or give the same road: then there is one choice.
+    const main = fast.status === 'fulfilled' ? fast.value : undefined;
+    const other = free.status === 'fulfilled' ? free.value : undefined;
+    if (!main && !other) return fail(t.noRoute);
     if (mine !== planId) return;
     planning = false;
-    const line = r.geometry.coordinates;
-    trip = {
-      line,
-      km: r.distance / 1000,
-      minutes: r.duration / 60,
-      label: to.label,
-      from: typed ? `${from[1]},${from[0]}` : '',
-      to: `${to.at[1]},${to.at[0]}`,
-    };
+    const same =
+      !!main &&
+      !!other &&
+      Math.abs(main.km - other.km) < 0.5 &&
+      Math.abs(main.minutes - other.minutes) < 1;
+    trips = {};
+    if (main) trips.fast = main;
+    if (other && !same) trips.free = other;
+    if (!main && other) trips.free = other;
+    sameRoute = same;
+    trip = trips.fast ?? trips.free;
+    tripStations = {};
     mode = 'route';
     map.closePopup();
     // First the route itself; the stations follow.
@@ -724,6 +825,7 @@ $('#whole').addEventListener('click', fitRoute);
 $('#reset').addEventListener('click', () => {
   mode = 'area';
   trip = undefined;
+  trips = {};
   map.closePopup();
   if (map.getZoom() < MIN_ZOOM) map.setZoom(MIN_ZOOM);
   void load();

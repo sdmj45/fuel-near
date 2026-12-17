@@ -7,7 +7,10 @@ export type LonLat = [number, number];
 /** Stations this close to the route (straight line) count as "on the way". */
 export const CORRIDOR_KM = 2;
 
-export function routeUrl(from: LonLat, to: LonLat): string {
+/** Which road to ask for: the fastest, or one that keeps off motorways (so off their tolls). */
+export type RouteKind = 'fast' | 'free';
+
+export function routeUrl(from: LonLat, to: LonLat, kind: RouteKind = 'fast'): string {
   const q = new URLSearchParams({
     resource: 'bdtopo-osrm',
     start: from.join(','),
@@ -17,6 +20,16 @@ export function routeUrl(from: LonLat, to: LonLat): string {
     getSteps: 'false',
     geometryFormat: 'geojson',
   });
+  if (kind === 'free')
+    q.set(
+      'constraints',
+      JSON.stringify({
+        constraintType: 'banned',
+        key: 'wayType',
+        operator: '=',
+        value: 'autoroute',
+      }),
+    );
   return `https://data.geopf.fr/navigation/itineraire?${q}`;
 }
 

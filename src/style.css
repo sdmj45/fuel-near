@@ -496,3 +496,49 @@ button {
 #from-state.bad {
   color: #b91c1c;
 }
+#kinds {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+#kinds button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  text-align: left;
+}
+#kinds button[aria-pressed='true'] {
+  background: var(--cy-navy);
+  border-color: var(--cy-navy);
+  color: #fff;
+}
+.range {
+  display: block;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+.range input {
+  display: block;
+  width: 8rem;
+  margin-top: 0.2rem;
+  box-sizing: border-box;
+}
+.station .dist {
+  flex-basis: 100%;
+  font-size: 1rem;
+  color: var(--cy-navy);
+}
+.station .dist b {
+  font-size: 1.15rem;
+}
+.station .dist.far,
+.station .dist em {
+  color: #b91c1c;
+  font-style: normal;
+  font-weight: 700;
+}
+.station.beyond {
+  opacity: 0.55;
+}

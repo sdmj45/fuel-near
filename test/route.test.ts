@@ -27,3 +27,15 @@ describe('route', () => {
     for (const [lon] of line) expect(boxes.some((b) => b.west < lon && lon < b.east)).toBe(true);
   });
 });
+
+describe('route kinds', () => {
+  it('asks for no motorway on the toll-free road only', () => {
+    const u = (k: 'fast' | 'free') => new URL(routeUrl([2, 48], [4, 45], k)).searchParams;
+    expect(u('fast').get('constraints')).toBeNull();
+    expect(JSON.parse(u('free').get('constraints')!)).toMatchObject({
+      constraintType: 'banned',
+      key: 'wayType',
+      value: 'autoroute',
+    });
+  });
+});

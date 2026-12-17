@@ -79,6 +79,11 @@
         </p>
         <p id="status" role="status"></p>
         <button type="button" id="reset" hidden>__reset__</button>
+        <div id="kinds" class="chips" hidden></div>
+        <label id="rangebox" class="range" hidden>
+          __range__
+          <input id="range" type="number" inputmode="numeric" min="0" max="2000" step="10" />
+        </label>
         <div id="sort" class="chips" hidden>
           <button type="button" data-sort="road" aria-pressed="true">__byRoad__</button>
           <button type="button" data-sort="price" aria-pressed="false">__byPrice__</button>
