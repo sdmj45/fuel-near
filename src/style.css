@@ -472,3 +472,27 @@ button {
   font-size: 1rem;
   color: var(--cy-text, inherit);
 }
+
+.fromrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+#from-me {
+  background: var(--cy-bg);
+  font-weight: 600;
+}
+#from-me.on {
+  background: var(--cy-navy);
+  border-color: var(--cy-navy);
+  color: #fff;
+}
+#from-state {
+  font-size: 0.85rem;
+  color: var(--cy-muted);
+}
+#from-state.bad {
+  color: #b91c1c;
+}

@@ -502,6 +502,33 @@ const position = () =>
     );
   });
 
+/** The "start from my location" choice: on while the start field is empty. */
+const fromMe = $<HTMLButtonElement>('#from-me');
+const fromState = $('#from-state');
+function setFromMe(on: boolean, state = '') {
+  fromMe.classList.toggle('on', on);
+  fromMe.setAttribute('aria-pressed', String(on));
+  fromState.textContent = on ? state : '';
+  fromState.className = state === t.denied ? 'bad' : '';
+}
+/** Asks for the position and says what happened next to the button. */
+function locateFrom() {
+  setFromMe(true, t.locating);
+  return position().then(
+    (p) => (setFromMe(true, `✓ ${t.located}`), p),
+    (e) => (setFromMe(true, t.denied), Promise.reject(e as Error)),
+  );
+}
+fromMe.addEventListener('click', () => {
+  $<HTMLInputElement>('#from').value = '';
+  hideSuggestions();
+  locateFrom().catch(() => undefined);
+});
+$<HTMLInputElement>('#from').addEventListener('input', (e) => {
+  const empty = !(e.currentTarget as HTMLInputElement).value.trim();
+  setFromMe(empty);
+});
+
 // IGN lookups sometimes hang in the browser, and keep hanging for the same URL while a new one
 // answers at once: so every try has its own URL, a short time limit, and there is a second try.
 async function lookup(url: string, tries = 3): Promise<Response> {
@@ -559,7 +586,7 @@ async function plan() {
     let from: LonLat | undefined;
     if (typed) from = (await find(fromInput))?.at;
     else {
-      const p = await position().catch(() => undefined);
+      const p = await locateFrom().catch(() => undefined);
       if (!p) {
         if (mine === planId) fromInput.focus();
         return fail(t.needFrom);
