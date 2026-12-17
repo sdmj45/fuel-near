@@ -159,10 +159,32 @@ path.dot.stale {
 .station small {
   color: var(--cy-muted);
 }
-.station a {
+.station .go {
   margin-left: auto;
-  padding: 0.2rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.station .go a {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--cy-border);
+  border-radius: 999px;
   font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.station .copy {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--cy-border);
+  border-radius: 999px;
+  background: var(--cy-bg);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.station li .ico {
+  margin-right: 0.25rem;
 }
 .station table {
   width: 100%;

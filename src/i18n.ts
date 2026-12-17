@@ -84,6 +84,8 @@ const fr = {
   nav: 'Navigation avec',
   goDest: '▶ Lancer la navigation vers la destination',
   first: 'Aller d’abord à cette station',
+  copy: 'Copier',
+  copied: 'Adresse copiée',
 
   loading: 'Chargement…',
   none: 'Aucune station avec ce carburant dans cette zone.',
@@ -146,6 +148,8 @@ export const STRINGS: Record<Locale, Strings> = {
     nav: 'Navigate with',
     goDest: '▶ Start navigation to the destination',
     first: 'Drive to this station first',
+    copy: 'Copy',
+    copied: 'Address copied',
 
     loading: 'Loading…',
     none: 'No station sells this fuel in this area.',
@@ -204,6 +208,8 @@ export const STRINGS: Record<Locale, Strings> = {
     nav: '导航软件',
     goDest: '▶ 开始导航到目的地',
     first: '先导航到此站',
+    copy: '复制地址',
+    copied: '已复制',
 
     loading: '加载中…',
     none: '这个区域内没有出售该油品的加油站。',
