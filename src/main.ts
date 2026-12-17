@@ -4,6 +4,7 @@ import './couyaya.css';
 import './style.css';
 import { brandOf } from './brands.ts';
 import { canStop, NAV_APPS, navUrl, type NavApp } from './nav.ts';
+import { serviceIcon, sortServices } from './services.ts';
 import { CORRIDOR_KM, corridorBoxes, onRoute, routeUrl, type LonLat } from './route.ts';
 import { FUEL_NAMES, LOCALES, SERVICES, STRINGS, ZH_FUELS, type Locale } from './i18n.ts';
 import {
@@ -184,10 +185,34 @@ function badge(s: Station) {
 }
 
 /** To the station, or (Google Maps only) to the destination with the station as a stop. */
-function directions(s: Station) {
+function directions(s: Station, a: NavApp) {
   const station = `${s.lat},${s.lon}`;
-  if (mode === 'route' && trip && canStop(app)) return navUrl(app, trip.to, trip.from, station);
-  return navUrl(app, station);
+  if (mode === 'route' && trip && canStop(a)) return navUrl(a, trip.to, trip.from, station);
+  return navUrl(a, station);
+}
+
+/** Google Maps and Waze everywhere; Apple Plans only on Apple devices. */
+const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const navApps = (): NavApp[] => (isApple ? ['google', 'waze', 'apple'] : ['google', 'waze']);
+const routeLabel = (a: NavApp) => (mode !== 'route' ? t.route : canStop(a) ? t.via : t.first);
+
+/** Copies "address, city"; the button says so for a moment. */
+async function copyAddress(btn: HTMLButtonElement, s: Station) {
+  const text = `${s.address}, ${s.city}`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers or insecure contexts: fall back to a hidden textarea.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  const old = btn.textContent;
+  btn.textContent = `✓ ${t.copied}`;
+  setTimeout(() => (btn.textContent = old), 1500);
 }
 
 /** One station: the list shows the summary, the map popup adds all prices and services. */
@@ -209,6 +234,21 @@ function details(s: Station, best: boolean, tier: string, full = false) {
     ...(s.allDay ? [t.allDay] : []),
     ...(s.highway ? [t.highway] : []),
   ];
+  const addr = el(
+    'span',
+    { className: 'addr' },
+    `${s.address}, ${s.city}`,
+    el(
+      'button',
+      {
+        type: 'button',
+        className: 'copy',
+        title: t.copy,
+        onclick: (e) => void copyAddress(e.currentTarget as HTMLButtonElement, s),
+      },
+      `📋 ${t.copy}`,
+    ),
+  );
   const box = el(
     'div',
     { className: `station ${stale ? 'stale' : tier}${best ? ' best' : ''}` },
@@ -216,7 +256,7 @@ function details(s: Station, best: boolean, tier: string, full = false) {
     el('strong', {}, price(s.price)),
     el('span', { className: 'fuel' }, fuelName(fuel)),
     ...(best ? [el('em', {}, mode === 'route' ? t.cheapestWay : t.cheapest)] : []),
-    el('span', { className: 'addr' }, `${s.address}, ${s.city}`),
+    addr,
     el('small', {}, meta.join(' · ')),
   );
   if (full) {
@@ -233,13 +273,32 @@ function details(s: Station, best: boolean, tier: string, full = false) {
       rows.push(el('tr', {}, el('td', {}, fuelName(f)), el('td', { colSpan: 2 }, t.outOfStock)));
     box.append(el('table', {}, el('tbody', {}, ...rows)));
     if (s.services.length)
-      box.append(el('ul', {}, ...s.services.map((x) => el('li', {}, serviceName(x)))));
+      box.append(
+        el(
+          'ul',
+          { className: 'services' },
+          ...sortServices(s.services).map((x) =>
+            el(
+              'li',
+              { title: serviceName(x) },
+              el('span', { className: 'ico', ariaHidden: 'true' }, serviceIcon(x)),
+              serviceName(x),
+            ),
+          ),
+        ),
+      );
   }
   box.append(
     el(
-      'a',
-      { href: directions(s), target: '_blank', rel: 'noopener' },
-      mode !== 'route' ? t.route : canStop(app) ? t.via : t.first,
+      'div',
+      { className: 'go' },
+      ...navApps().map((a) =>
+        el(
+          'a',
+          { href: directions(s, a), target: '_blank', rel: 'noopener', title: routeLabel(a) },
+          `${a === 'google' ? '🗺️' : a === 'waze' ? '🚙' : '🍎'} ${NAV_APPS[a]}`,
+        ),
+      ),
     ),
   );
   return box;
