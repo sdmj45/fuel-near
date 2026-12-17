@@ -44,6 +44,10 @@
         <p class="intro">__intro__</p>
         <form id="route" autocomplete="off">
           <input id="to" type="search" placeholder="__to__" aria-label="__to__" required />
+          <div class="fromrow">
+            <button type="button" id="from-me" class="on" aria-pressed="true">📍 __myPos__</button>
+            <span id="from-state" role="status"></span>
+          </div>
           <input id="from" type="search" placeholder="__from__" aria-label="__from__" />
           <button type="submit">__plan__</button>
           <ul id="suggest" hidden></ul>
